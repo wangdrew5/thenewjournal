@@ -9,7 +9,7 @@ A React publication reader for writing, artwork, films, and songs by incarcerate
 Each publication opens from its cover tile on the home page: the cover grows to fill the screen in that issue's palette and hands off to its own reader.
 
 - **Surreal edition** (`theme: "surreal"`) — a two-page magazine over animated, hand-built SVG dreamscapes (`src/components/surreal/`). Pages turn with a 3D page flip around the spine; the backdrop crossfades to a new scene as you read and leans with the mouse. Phones get a single page that peels away.
-- **Gallery edition** (`theme: "museum"`) — an exhibition built in Three.js (`src/components/gallery/`). A quarter-turn takes the visitor between a reading room, art gallery, screening room, and listening room. Visitors can drag, swipe, or use the navigation controls. Reduced motion switches rooms immediately.
+- **Gallery edition** (`theme: "museum"`) — an exhibition built in Three.js (`src/components/gallery/`). The reading room, art gallery, screening room, and listening room each have their own architecture. A small pivot about a fixed viewing point blends adjacent sets while text stays level. Visitors can drag, swipe, or use the navigation controls. Still mode switches rooms immediately and remembers the preference locally. The gallery also honors the device’s reduced-motion setting.
 
 Both readers share URL-based page state (`src/lib/useIssueNav.ts`), so direct links, the contents dialog, arrow keys (plus Home/End), and bookmarks behave the same. The scenes and gallery sculpture are decorative brand artwork, never attributed to contributors.
 

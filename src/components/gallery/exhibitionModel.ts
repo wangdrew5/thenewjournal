@@ -61,30 +61,74 @@ export function createTheatre(canvas: HTMLCanvasElement) {
   });
   renderer.setClearColor("#282a2a");
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene();
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   const camera = new THREE.PerspectiveCamera(50, 1, 0.04, 35);
-  scene.add(new THREE.HemisphereLight(0xfff4e4, 0x9e9692, 1.35));
-  const lamp = new THREE.PointLight(0xffedd7, 26, 18, 2);
-  lamp.position.set(0.3, 1.6, 0);
-  scene.add(lamp);
-  const fill = new THREE.DirectionalLight(0xffe5bc, 1.85);
-  fill.castShadow = true;
-  fill.shadow.mapSize.set(1024, 1024);
-  Object.assign(fill.shadow.camera, {
-    left: -6.5,
-    right: 6.5,
-    top: 4,
-    bottom: -4.5,
-    near: 0.1,
-    far: 18,
+  const cameraAngle = THREE.MathUtils.degToRad(5);
+  // Orbit about the back wall of a single set. Its focal point stays pinned to the
+  // page, and every set owns fixed lights and a reusable shadow map.
+  function makeSet() {
+    const scene = new THREE.Scene();
+    const group = new THREE.Group();
+    const lamp = new THREE.PointLight(0xffedd7, 23, 18, 2);
+    lamp.position.set(0.3, 1.6, 0);
+    const key = new THREE.DirectionalLight(0xffe5bc, 1.45);
+    key.position.set(-2.8, 3.1, -1.8);
+    key.target.position.set(0, -0.7, -5.9);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, {
+      left: -7,
+      right: 7,
+      top: 4,
+      bottom: -4.5,
+      near: 0.1,
+      far: 18,
+    });
+    key.shadow.normalBias = 0.018;
+    key.shadow.bias = -0.0003;
+    scene.add(
+      group,
+      lamp,
+      key,
+      key.target,
+      new THREE.HemisphereLight(0xfff4e4, 0xa59d96, 1.55),
+    );
+    return { scene, group, light: key, key: "", shadowDirty: true };
+  }
+  const slots = Array.from({ length: 4 }, makeSet);
+  const targets = Array.from(
+    { length: 2 },
+    () =>
+      new THREE.WebGLRenderTarget(1, 1, {
+        colorSpace: THREE.SRGBColorSpace,
+        samples: Math.min(2, renderer.capabilities.maxSamples),
+      }),
+  );
+  const blendScene = new THREE.Scene();
+  const blendCamera = new THREE.Camera();
+  const blend = new THREE.ShaderMaterial({
+    uniforms: {
+      a: { value: targets[0].texture },
+      b: { value: targets[1].texture },
+      mixAmount: { value: 0 },
+    },
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: `varying vec2 coord;
+      void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader: `uniform sampler2D a,b;uniform float mixAmount;varying vec2 coord;
+      void main(){
+        // Let the next set emerge from its side of the stage. The wide
+        // feather keeps high-contrast architecture from doubling across the view.
+        float fade=smoothstep(0.,.36,mixAmount-(1.-coord.x)*.64);
+        gl_FragColor=mix(texture2D(a,coord),texture2D(b,coord),fade);
+        #include <colorspace_fragment>
+      }`,
   });
-  fill.shadow.normalBias = 0.018;
-  fill.shadow.bias = -0.0003;
-  scene.add(fill, fill.target);
-  const lightOffset = new THREE.Vector3(-2.8, 3.1, -1.8);
-  const lightTarget = new THREE.Vector3(0, -0.7, -5.9);
-  const up = new THREE.Vector3(0, 1, 0);
+  const screen = new THREE.PlaneGeometry(2, 2);
+  blendScene.add(new THREE.Mesh(screen, blend));
+  renderer.compile(blendScene, blendCamera);
 
   const materials = new Map<string, THREE.MeshStandardMaterial>();
   function paint(color: string, map?: THREE.Texture) {
@@ -113,7 +157,6 @@ export function createTheatre(canvas: HTMLCanvasElement) {
   const wood = paint("#fff4dc", timber),
     brass = paint("#bb9963"),
     iron = paint("#252b2c");
-  const rig = paint("#26292a");
   const stone = paint("#ab9d88"),
     floorLine = paint("#413b36");
   const bulb = paint("#f6dfb2");
@@ -142,15 +185,6 @@ export function createTheatre(canvas: HTMLCanvasElement) {
     polygonOffsetFactor: -2,
   });
   const patch = new THREE.PlaneGeometry();
-  const slots: { group: THREE.Group; key: string }[] = Array.from(
-    { length: 4 },
-    (_, slot) => {
-      const group = new THREE.Group();
-      group.rotation.y = (-slot * Math.PI) / 2;
-      scene.add(group);
-      return { group, key: "" };
-    },
-  );
   let aspect = 0;
   function clear(group: THREE.Group) {
     for (const mesh of [...group.children] as THREE.Mesh[]) {
@@ -160,6 +194,7 @@ export function createTheatre(canvas: HTMLCanvasElement) {
   }
   function build(slot: number, room: Room, variant: number) {
     const { group } = slots[slot];
+    slots[slot].shadowDirty = true;
     clear(group);
     const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
     // Bake each prop into its room once. Many seats or slats cost one draw per material.
@@ -200,56 +235,99 @@ export function createTheatre(canvas: HTMLCanvasElement) {
     const edge = Math.min(4.1, Math.max(1.19, 2.11 * aspect));
     const narrow = aspect < 1;
     const back = -distance - 0.18;
-    shape(
-      box,
-      wall,
-      0,
-      (ceiling + floor) / 2,
-      back,
-      12.36,
-      ceiling - floor,
-      0.17,
-    );
-    // Four trapezoidal sectors meet under the camera; no overlapping floor or ceiling planes.
-    for (const [y, mat] of [
-      [floor, deck],
-      [ceiling, paint(palettes[room][0])],
-    ] as const) {
-      const geo = new THREE.BufferGeometry();
-      const p = [-6.18, y, -6.18, 6.18, y, -6.18, 0, y, 0];
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
-      geo.setIndex(y === floor ? [0, 2, 1] : [0, 1, 2]);
-      geo.computeVertexNormals();
-      geo.setAttribute(
-        "uv",
-        new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2),
-      );
-      batches.set(mat, [...(batches.get(mat) ?? []), geo]);
-    }
-    shape(box, wood, 0, floor + 0.085, back + 0.12, 12.28, 0.17, 0.1);
-    shape(box, brass, 0, floor + 0.18, back + 0.12, 12.28, 0.018, 0.085);
-    // Floor joints and recessed overhead track establish scale during a turn.
-    if (room !== "film")
-      for (let i = -5; i <= 5; i++) {
-        const depth = 6.1 - Math.abs(i);
+    const shellWidth = Math.max(14, 6.3 * aspect + 2);
+    const portalX = side * (narrow ? edge + 0.18 : edge);
+    const portalRadius = narrow ? 0.6 : 0.84;
+    const springLine = 0.65;
+    if (room === "art") {
+      // The opening passes through the wall and into a second, daylit bay.
+      const outline = new THREE.Shape();
+      outline.moveTo(-shellWidth / 2, floor);
+      outline.lineTo(portalX - portalRadius, floor);
+      outline.lineTo(portalX - portalRadius, springLine);
+      outline.absarc(portalX, springLine, portalRadius, Math.PI, 0, true);
+      outline.lineTo(portalX + portalRadius, floor);
+      outline.lineTo(shellWidth / 2, floor);
+      outline.lineTo(shellWidth / 2, ceiling);
+      outline.lineTo(-shellWidth / 2, ceiling);
+      outline.closePath();
+      const portal = new THREE.ExtrudeGeometry(outline, {
+        depth: 0.26,
+        bevelEnabled: false,
+        curveSegments: 24,
+      });
+      const vertices = portal.attributes.position;
+      for (let i = 0; i < vertices.count; i++)
+        portal.attributes.uv.setXY(
+          i,
+          vertices.getX(i) / shellWidth + 0.5,
+          (vertices.getY(i) - floor) / (ceiling - floor),
+        );
+      portal.setIndex(Array.from({ length: vertices.count }, (_, i) => i));
+      shape(portal, wall, 0, 0, back - 0.18, 1, 1, 1);
+      portal.dispose();
+      const plaster = paint("#d2b398");
+      shape(box, plaster, portalX, 0.22, back - 2.7, 3.6, 4.8, 0.12);
+      for (const s of [-1, 1])
         shape(
           box,
-          floorLine,
-          i,
-          floor + 0.004,
-          -6.1 + depth / 2,
-          0.012,
-          0.007,
-          depth,
+          plaster,
+          portalX + s * (portalRadius + 0.16),
+          0.15,
+          back - 1.4,
+          0.15,
+          4.55,
+          2.82,
         );
-      }
-    if (room !== "film")
-      for (const z of [-5.5, -4.25, -3, -1.75])
-        shape(box, floorLine, 0, floor + 0.005, z, -2 * z, 0.008, 0.014);
-    shape(box, rig, 0, ceiling - 0.08, -4.62, 9.6, 0.06, 0.08);
-    for (const x of [-3, 0, 3]) {
-      shape(round, rig, x, ceiling - 0.21, -4.62, 0.17, 0.28, 0.17, -0.45);
-      shape(round, bulb, x, ceiling - 0.33, -4.55, 0.13, 0.018, 0.13, -0.45);
+      shape(
+        box,
+        stone,
+        portalX,
+        floor + 0.1,
+        back - 1.1,
+        2 * portalRadius,
+        0.2,
+        2.45,
+      );
+      shape(
+        box,
+        brass,
+        portalX,
+        floor + 0.21,
+        back - 2.2,
+        2 * portalRadius,
+        0.025,
+        0.1,
+      );
+    } else {
+      shape(
+        box,
+        wall,
+        0,
+        (ceiling + floor) / 2,
+        back,
+        shellWidth,
+        ceiling - floor,
+        0.17,
+      );
+    }
+    const roof = paint(palettes[room][0]);
+    shape(box, deck, 0, floor - 0.065, -4, shellWidth, 0.13, 11);
+    shape(box, roof, 0, ceiling + 0.065, -4, shellWidth, 0.13, 11);
+    // Side returns and trim extend toward the visitor, enclosing each lit stage.
+    for (const sign of [-1, 1]) {
+      shape(box, wall, sign * (shellWidth / 2 - 0.1), 0.3, -3.8, 0.22, 4.7, 6);
+    }
+    if (room !== "art") {
+      shape(box, wood, 0, floor + 0.085, back + 0.12, shellWidth, 0.17, 0.1);
+      shape(box, brass, 0, floor + 0.18, back + 0.12, shellWidth, 0.018, 0.085);
+    }
+    // Use broad floor sections. Fine, closely spaced lines shimmer while moving.
+    if (room === "art" || room === "poem") {
+      for (const x of [-4.8, -2.4, 0, 2.4, 4.8])
+        shape(box, floorLine, x, floor + 0.004, -3.8, 0.014, 0.008, 7);
+      for (const z of [-4.8, -2.6])
+        shape(box, floorLine, 0, floor + 0.005, z, shellWidth, 0.008, 0.014);
     }
     function bench(x: number, z: number, w: number) {
       shape(patch, shade, x, floor + 0.012, z, w * 1.37, 1.05, 1, -Math.PI / 2);
@@ -322,33 +400,135 @@ export function createTheatre(canvas: HTMLCanvasElement) {
         }
       }
     } else if (room === "poem") {
-      const x = -(narrow ? edge + 0.75 : edge) * side;
-      shape(box, wood, x, 1.18, back + 0.09, 1.65, 1.88, 0.13);
-      shape(box, glass, x, 1.18, back + 0.18, 1.49, 1.7, 0.07);
-      for (const dx of [-0.54, 0, 0.54])
-        shape(box, iron, x + dx, 1.18, back + 0.25, 0.036, 1.73, 0.04);
-      for (const dy of [-0.38, 0.38])
-        shape(box, iron, x, 1.18 + dy, back + 0.25, 1.49, 0.035, 0.04);
-      shape(box, stone, x, 0.24, back + 0.17, 1.77, 0.075, 0.34);
-      bench(edge * 0.82 * side, -4.45, Math.min(2.05, edge * 0.77));
-    } else if (room === "art") {
-      const x = edge * side;
-      shape(box, paint("#503729"), x, -0.39, back + 0.095, 1.52, 3.34, 0.1);
-      shape(box, wood, x - 0.73, -0.38, back + 0.2, 0.12, 3.35, 0.26);
-      shape(box, wood, x + 0.73, -0.38, back + 0.2, 0.12, 3.35, 0.26);
-      shape(box, wood, x, 1.27, back + 0.2, 1.57, 0.12, 0.26);
+      // A window seat sits opposite a recessed bookcase beneath the low beams.
+      const x = -(narrow ? edge + 0.5 : edge) * side;
+      const blueOak = paint("#344858"),
+        fabric = paint("#708087");
+      shape(box, blueOak, x, 0.53, back + 0.18, 1.94, 3.02, 0.3);
+      shape(box, glass, x, 0.81, back + 0.34, 1.76, 2.24, 0.05);
+      for (const dx of [-0.55, 0, 0.55])
+        shape(box, blueOak, x + dx, 0.81, back + 0.4, 0.046, 2.24, 0.065);
+      shape(box, blueOak, x, 0.98, back + 0.4, 1.76, 0.06, 0.065);
+      shape(box, wood, x, -0.38, back + 0.38, 2.1, 0.12, 0.68);
+      shape(box, blueOak, x, floor + 0.48, back + 0.52, 2.04, 0.96, 0.88);
+      shape(box, fabric, x, floor + 1.02, back + 0.56, 1.96, 0.13, 0.82);
+      const shelfX = (narrow ? edge + 0.29 : edge * 0.94) * side;
+      const shelfWidth = narrow ? 1.12 : 1.65;
       shape(
         box,
-        paint("#776649"),
-        x + 0.18,
-        -0.51,
-        back + 0.16,
-        0.85,
-        2.64,
-        0.04,
+        paint("#3b3733"),
+        shelfX,
+        0.08,
+        back + 0.14,
+        shelfWidth,
+        3.5,
+        0.2,
       );
-      shape(box, brass, 0, 1.86, back + 0.13, 12.2, 0.032, 0.045);
-      bench(-side * edge * 0.8, -4.15, Math.min(2.45, edge * 0.85));
+      for (const s of [-1, 1])
+        shape(
+          box,
+          wood,
+          shelfX + (s * shelfWidth) / 2,
+          0.08,
+          back + 0.34,
+          0.09,
+          3.65,
+          0.56,
+        );
+      const bindings = [
+        "#8c6551",
+        "#596e70",
+        "#b19c75",
+        "#736750",
+        "#797687",
+        "#586556",
+      ].map((c) => paint(c));
+      for (let shelf = 0; shelf < 5; shelf++) {
+        const y = -1.66 + shelf * 0.69;
+        shape(box, wood, shelfX, y, back + 0.34, shelfWidth + 0.1, 0.075, 0.58);
+        const count = narrow ? 5 : 8;
+        for (let i = 0; i < count; i++) {
+          const h = 0.32 + ((i * 3 + shelf * 5) % 7) * 0.034;
+          shape(
+            box,
+            bindings[(i + shelf * 2) % bindings.length],
+            shelfX - shelfWidth * 0.43 + i * 0.177,
+            y + h / 2 + 0.042,
+            back + 0.39,
+            0.14,
+            h,
+            0.25,
+            0,
+            0.035 * (i % 3),
+            i === count - 1 ? -0.12 : 0,
+          );
+        }
+      }
+      for (const z of [-5.5, -3.85])
+        shape(box, blueOak, 0, ceiling - 0.42, z, shellWidth, 0.28, 0.28);
+      const lampX = x + side * 0.4;
+      shape(round, brass, lampX, 1.91, back + 1.1, 0.035, 0.64, 0.035);
+      shape(
+        sphere,
+        paint("#bfab83"),
+        lampX,
+        1.53,
+        back + 1.1,
+        0.48,
+        0.22,
+        0.48,
+      );
+      shape(round, bulb, lampX, 1.44, back + 1.1, 0.36, 0.03, 0.36);
+    } else if (room === "art") {
+      const limestone = paint("#bdac94");
+      // Stepped stone footing and cross-light from the sawtooth roof.
+      shape(
+        arch,
+        limestone,
+        portalX,
+        springLine,
+        back + 0.12,
+        portalRadius,
+        portalRadius,
+        2.4,
+      );
+      for (const s of [-1, 1])
+        shape(
+          box,
+          limestone,
+          portalX + s * portalRadius,
+          (springLine + floor) / 2,
+          back + 0.12,
+          0.065,
+          springLine - floor,
+          0.16,
+        );
+      for (const z of [-5.55, -4.1, -2.7]) {
+        shape(box, limestone, 0, 2.11, z, shellWidth, 0.14, 0.2);
+        shape(box, glass, 0, 2.31, z - 0.29, shellWidth, 0.08, 0.59, -0.44);
+      }
+      const benchX = -side * edge * 0.75;
+      shape(
+        box,
+        limestone,
+        benchX,
+        floor + 0.13,
+        -4.72,
+        narrow ? 1.1 : 2.65,
+        0.26,
+        0.9,
+      );
+      bench(benchX, -4.72, narrow ? 0.85 : 2.12);
+      shape(
+        box,
+        brass,
+        0,
+        1.73,
+        back + 0.14,
+        Math.min(edge * 1.5, 6.4),
+        0.025,
+        0.06,
+      );
     } else if (room === "film") {
       const velvet = paint("#7a2939");
       for (const s of [-1, 1]) {
@@ -363,9 +543,53 @@ export function createTheatre(canvas: HTMLCanvasElement) {
         shape(curtain, velvet, s * (edge + 0.78), 0.26, back + 0.3, 1, 1, 1);
         curtain.dispose();
       }
+      // A raised apron, scalloped valance and a central aisle define the stage opening.
+      const stageWidth = Math.min(9.5, edge * 2.05 + 0.6);
+      const pelmet = new THREE.PlaneGeometry(stageWidth, 0.55, 96, 6);
+      const points = pelmet.attributes.position;
+      for (let i = 0; i < points.count; i++) {
+        const x = points.getX(i),
+          y = points.getY(i),
+          u = x / stageWidth + 0.5;
+        points.setY(
+          i,
+          y - (0.27 - y) * 0.5 * Math.abs(Math.sin(u * Math.PI * 3)),
+        );
+        points.setZ(i, 0.06 * Math.cos(u * Math.PI * 32));
+      }
+      pelmet.computeVertexNormals();
+      shape(pelmet, velvet, 0, 1.96, -5.55, 1, 1, 1);
+      pelmet.dispose();
+      shape(box, brass, 0, 2.2, -5.54, stageWidth + 0.22, 0.07, 0.14);
+      const apron = paint("#54342d");
+      shape(box, apron, 0, floor + 0.16, -5.4, stageWidth, 0.32, 1.5);
+      shape(box, brass, 0, floor + 0.3, -4.66, stageWidth, 0.035, 0.035);
+      for (const s of [-1, 1]) {
+        shape(
+          box,
+          apron,
+          s * (stageWidth / 2 + 0.1),
+          0.13,
+          -5.56,
+          0.2,
+          4.05,
+          0.57,
+        );
+        shape(
+          box,
+          brass,
+          s * (stageWidth / 2 + 0.1),
+          0.13,
+          -5.25,
+          0.055,
+          4.05,
+          0.06,
+        );
+      }
       for (const z of [-4.15, -3.38]) {
         for (let i = -4; i <= 4; i++) {
-          const x = i * 0.68 + (z < -4 ? 0.18 : 0);
+          if (i === 0) continue;
+          const x = i * 0.68 + (z < -4 ? 0.1 : 0);
           shape(box, iron, x, floor + 0.18, z, 0.14, 0.36, 0.3);
           shape(box, velvet, x, floor + 0.42, z, 0.54, 0.12, 0.52);
           shape(
@@ -384,15 +608,87 @@ export function createTheatre(canvas: HTMLCanvasElement) {
         }
       }
     } else {
+      // An analogue control desk with tape reels and a suspended acoustic canopy.
+      const deskX = -(narrow ? 0.22 : edge * 0.44) * side;
+      const deskZ = narrow ? -4.72 : -4.55;
+      const boardWidth = narrow ? 1.32 : 2.15;
+      shape(box, wood, deskX, floor + 0.42, deskZ, boardWidth, 0.68, 0.66);
+      shape(
+        box,
+        iron,
+        deskX,
+        floor + 0.81,
+        deskZ,
+        boardWidth + 0.16,
+        0.13,
+        0.78,
+        -0.16,
+      );
+      const deckX = deskX - 0.22 * side;
+      shape(
+        box,
+        paint("#a89d85"),
+        deckX,
+        floor + 1.08,
+        deskZ - 0.14,
+        0.88,
+        0.59,
+        0.14,
+        -0.13,
+      );
+      for (const x of [-0.22, 0.22]) {
+        shape(
+          round,
+          iron,
+          deckX + x,
+          floor + 1.17,
+          deskZ - 0.03,
+          0.33,
+          0.05,
+          0.33,
+          Math.PI / 2,
+        );
+        shape(
+          round,
+          paint("#b9a78b"),
+          deckX + x,
+          floor + 1.17,
+          deskZ + 0.007,
+          0.28,
+          0.03,
+          0.28,
+          Math.PI / 2,
+        );
+        for (let i = 0; i < 3; i++) {
+          const angle = (i * Math.PI * 2) / 3;
+          shape(
+            round,
+            iron,
+            deckX + x + 0.075 * Math.cos(angle),
+            floor + 1.17 + 0.075 * Math.sin(angle),
+            deskZ + 0.027,
+            0.074,
+            0.018,
+            0.074,
+            Math.PI / 2,
+          );
+        }
+      }
+      const acoustic = paint("#605c4c");
+      for (const z of [-5.5, -4.65, -3.78]) {
+        shape(box, acoustic, 0, 2.04, z, edge * 1.68, 0.16, 0.46, 0, 0, 0.035);
+        for (const x of [-edge * 0.55, edge * 0.55])
+          shape(round, iron, x, 2.37, z, 0.024, 0.65, 0.024);
+      }
       for (const s of [-1, 1]) {
-        for (let i = 0; i < 13; i++)
+        for (let i = 0; i < 7; i++)
           shape(
             box,
             wood,
-            s * (edge + 0.42 + i * 0.125),
+            s * (edge + 0.42 + i * 0.23),
             0.19,
             back + 0.14,
-            0.075,
+            0.13,
             4.42,
             0.14,
           );
@@ -450,7 +746,6 @@ export function createTheatre(canvas: HTMLCanvasElement) {
           mat !== deck &&
           mat !== shade &&
           mat !== floorLine &&
-          mat !== rig &&
           mat !== bulb &&
           mat !== paint(palettes[room][0]);
         mesh.receiveShadow = mat !== shade;
@@ -471,6 +766,8 @@ export function createTheatre(canvas: HTMLCanvasElement) {
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
       renderer.setSize(w, h, false);
+      const pixelSize = renderer.getDrawingBufferSize(new THREE.Vector2());
+      targets.forEach((t) => t.setSize(pixelSize.x, pixelSize.y));
     },
     rooms(rooms: { slot: number; room: Room; variant: number }[]) {
       for (const { slot, room, variant } of rooms) {
@@ -482,11 +779,40 @@ export function createTheatre(canvas: HTMLCanvasElement) {
       }
     },
     draw(turn: number) {
-      const angle = (-turn * Math.PI) / 2;
-      camera.rotation.y = angle;
-      fill.position.copy(lightOffset).applyAxisAngle(up, angle);
-      fill.target.position.copy(lightTarget).applyAxisAngle(up, angle);
-      renderer.render(scene, camera);
+      const base = Math.floor(turn),
+        fraction = turn - base;
+      function renderSet(
+        position: number,
+        lean: number,
+        target: THREE.WebGLRenderTarget | null,
+      ) {
+        const set = slots[((position % 4) + 4) % 4];
+        const angle = cameraAngle * lean;
+        camera.position.set(
+          Math.sin(angle) * distance,
+          0,
+          (Math.cos(angle) - 1) * distance,
+        );
+        camera.rotation.y = angle;
+        renderer.shadowMap.needsUpdate = set.shadowDirty;
+        renderer.setRenderTarget(target);
+        renderer.render(set.scene, camera);
+        set.shadowDirty = false;
+      }
+      if (fraction <= 0.12 || fraction >= 0.88) {
+        const nearest = Math.round(turn);
+        renderSet(nearest, turn - nearest, null);
+        return;
+      }
+      renderSet(base, fraction, targets[0]);
+      renderSet(base + 1, fraction - 1, targets[1]);
+      blend.uniforms.mixAmount.value = THREE.MathUtils.smoothstep(
+        fraction,
+        0.12,
+        0.88,
+      );
+      renderer.setRenderTarget(null);
+      renderer.render(blendScene, blendCamera);
     },
     dispose() {
       for (const s of slots) clear(s.group);
@@ -496,7 +822,10 @@ export function createTheatre(canvas: HTMLCanvasElement) {
       for (const geo of [box, round, sphere, ring, arch, patch]) geo.dispose();
       shade.dispose();
       shadowMap.dispose();
-      fill.shadow.map?.dispose();
+      slots.forEach((s) => s.light.shadow.dispose());
+      targets.forEach((t) => t.dispose());
+      blend.dispose();
+      screen.dispose();
       renderer.dispose();
     },
   };

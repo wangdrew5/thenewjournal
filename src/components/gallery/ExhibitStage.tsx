@@ -4,9 +4,9 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
+  useSyncExternalStore,
 } from "react";
-import { animate, useMotionValue, useReducedMotion } from "framer-motion";
+import { createStageMotion } from "./stageMotion";
 import type { Exhibit, Room } from "./exhibits";
 import type { Piece } from "../../data/publications";
 import { verseLine, songCredit } from "../../lib/verse";
@@ -24,7 +24,16 @@ const rooms: Record<Room, string> = {
   song: "Listening room",
 };
 const wrap = (n: number, length: number) => ((n % length) + length) % length;
-const ease = [0.36, 0.03, 0.18, 1] as const;
+const motionQuery = "(prefers-reduced-motion: reduce)";
+function subscribeMotion(onChange: () => void) {
+  const query = window.matchMedia(motionQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+function devicePrefersStill() {
+  return window.matchMedia(motionQuery).matches;
+}
+const stillKey = "tnj-gallery-still";
 
 function Lines({ lines }: { lines: string[] }) {
   return (
@@ -202,53 +211,76 @@ export default function ExhibitStage({
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const theatre = useRef<Theatre | null>(null);
-  const reduced = useReducedMotion();
+  const axis = useRef<HTMLDivElement>(null);
+  const prefersStill = useSyncExternalStore(
+    subscribeMotion,
+    devicePrefersStill,
+    () => true,
+  );
+  const [manualStill, setManualStill] = useState(() => {
+    try {
+      return window.localStorage.getItem(stillKey) === "on";
+    } catch {
+      return false;
+    }
+  });
+  const still = prefersStill || manualStill;
   const [ready, setReady] = useState(false);
+  const animate = ready && !still;
   const [location, setLocation] = useState({
     index,
-    turn: 0,
     from: index,
-    direction: 1,
   });
-  const turn = useMotionValue(0);
-  const animation = useRef<ReturnType<typeof animate<number>> | null>(null);
+  const paint = useCallback((position: number) => {
+    if (axis.current)
+      for (const child of axis.current.children) {
+        const panel = child as HTMLElement;
+        const d = Math.abs(position - Number(panel.dataset.position));
+        // Only one work is legible at a time. Type stays square to the visitor.
+        const t = Math.max(0, Math.min(1, (0.53 - d) / 0.37));
+        panel.style.opacity = String(t * t * (3 - 2 * t));
+        panel.style.visibility = t === 0 ? "hidden" : "visible";
+      }
+    theatre.current?.draw(position);
+  }, []);
+  const [motion] = useState(createStageMotion);
   const swipe = useRef<{
     id: number;
     x: number;
     y: number;
+    start: number;
     moving: boolean;
   } | null>(null);
-  if (location.index !== index) {
-    const dir = index > location.index ? 1 : -1;
+  const arrive = useCallback(() => {
+    setLocation((s) => (s.from === s.index ? s : { ...s, from: s.index }));
+  }, []);
+  // Keep the visible pair until a handoff settles. Reversals can reuse it immediately.
+  const turning = location.index !== location.from;
+  if (
+    index !== location.index &&
+    (!animate || !turning || index === location.from)
+  ) {
     setLocation({
       index,
-      turn: location.turn + dir,
-      from: location.index,
-      direction: dir,
+      // A Contents jump opens the chosen set directly. Its neighbors must be
+      // the actual previous and next works as soon as a visitor starts dragging.
+      from:
+        animate && Math.abs(index - location.index) === 1
+          ? location.index
+          : index,
     });
+  } else if (!animate && turning) {
+    setLocation({ ...location, from: location.index });
   }
-  const step = (dir: -1 | 1) => {
-    if (index + dir < 0 || index + dir >= stops.length) return;
-    onStep(dir);
-  };
   const slots = [-1, 0, 1, 2].map((offset) => {
-    const target = index + offset;
+    const target = location.index + offset;
     const stop = stops[target];
     return {
-      index: target,
       stop,
-      position: location.turn + offset,
-      slot: wrap(location.turn + offset, 4),
+      position: target,
+      slot: wrap(target, 4),
     };
   });
-  // Keep the outgoing exhibit on its actual wall when Contents jumps over several works.
-  if (location.from !== index && stops[location.from]) {
-    const old = slots.find(
-      (s) => s.position === location.turn - location.direction,
-    )!;
-    old.index = location.from;
-    old.stop = stops[location.from];
-  }
   const layout = slots.map((s) => ({
     slot: s.slot,
     room: s.stop?.piece?.type ?? ("entrance" as Room),
@@ -260,35 +292,24 @@ export default function ExhibitStage({
   });
   const layoutKey = layout.map((s) => s.slot + s.room + s.variant).join("-");
   useCurrentSong(stops[index]?.piece);
-  const draw = useCallback((t: number) => {
-    stage.current?.style.setProperty("--pivot", t * 90 + "deg");
-    theatre.current?.draw(t);
-  }, []);
-  useLayoutEffect(() => turn.on("change", draw), [turn, draw]);
   useLayoutEffect(() => {
     theatre.current?.rooms(layoutRef.current);
-    draw(turn.get());
-    animation.current?.stop();
-    function arrived() {
-      setLocation((state) =>
-        state.from === state.index ? state : { ...state, from: state.index },
-      );
-    }
-    if (reduced || turn.get() === location.turn) {
-      turn.set(location.turn);
-      arrived();
+    if (!animate || location.from === location.index) {
+      motion.snap(location.index, paint);
     } else {
-      // Queued input should not make the visitor wait through abandoned stops.
-      if (Math.abs(turn.get() - location.turn) > 1.5)
-        turn.set(location.turn - location.direction);
-      animation.current = animate(turn, location.turn, {
-        duration: 0.88,
-        ease,
-        onComplete: arrived,
-      });
+      paint(motion.position);
+      motion.move(location.index, false, paint, arrive);
     }
-    return () => animation.current?.stop();
-  }, [location.turn, location.direction, layoutKey, reduced, turn, draw]);
+  }, [
+    location.from,
+    location.index,
+    layoutKey,
+    animate,
+    motion,
+    paint,
+    arrive,
+  ]);
+  useEffect(() => () => motion.stop(), [motion]);
   useEffect(() => {
     const el = stage.current!,
       surface = canvas.current!;
@@ -297,13 +318,9 @@ export default function ExhibitStage({
       const w = el.clientWidth,
         h = el.clientHeight;
       if (!w || !h) return;
-      el.style.setProperty(
-        "--lens",
-        h / (2 * Math.tan((25 * Math.PI) / 180)) + "px",
-      );
       theatre.current?.resize(w, h);
       theatre.current?.rooms(layoutRef.current);
-      draw(turn.get());
+      paint(motion.position);
     }
     const ro = new ResizeObserver(size);
     ro.observe(el);
@@ -342,27 +359,32 @@ export default function ExhibitStage({
       theatre.current?.dispose();
       theatre.current = null;
     };
-  }, [draw, turn]);
+  }, [paint, motion]);
   function settle() {
-    animation.current?.stop();
-    if (reduced) turn.set(location.turn);
-    else
-      animation.current = animate(turn, location.turn, {
-        duration: 0.32,
-        ease,
-      });
+    if (!animate) {
+      motion.snap(location.index, paint);
+      arrive();
+    } else motion.move(location.index, false, paint, arrive);
+  }
+  function cancelDrag() {
+    const d = swipe.current;
+    swipe.current = null;
+    if (d?.moving) settle();
   }
   return (
     <div
       ref={stage}
       className="ex-stage"
       data-rendered={ready}
-      data-room={stops[index]?.piece?.type ?? "entrance"}
+      data-room={stops[location.index]?.piece?.type ?? "entrance"}
       onPointerDown={(e) => {
+        if (!e.isPrimary) {
+          cancelDrag();
+          return;
+        }
         if (
-          !e.isPrimary ||
           e.button !== 0 ||
-          (e.target as Element).closest(CONTROLS) ||
+          (e.target as Element).closest(CONTROLS + ", label") ||
           (e.pointerType === "mouse" &&
             (e.target as Element).closest(".ex-scroll,.ex-credit"))
         )
@@ -371,6 +393,7 @@ export default function ExhibitStage({
           id: e.pointerId,
           x: e.clientX,
           y: e.clientY,
+          start: motion.position,
           moving: false,
         };
       }}
@@ -379,54 +402,64 @@ export default function ExhibitStage({
         if (!d || e.pointerId !== d.id) return;
         const dx = e.clientX - d.x,
           dy = e.clientY - d.y;
-        if (!d.moving && Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) {
+        if (!d.moving && Math.abs(dy) > 7 && Math.abs(dy) > Math.abs(dx)) {
           swipe.current = null;
           return;
         }
-        if (!d.moving && Math.abs(dx) > 8) {
+        if (!d.moving && Math.abs(dx) > 7) {
+          d.start = motion.position;
           d.moving = true;
           e.currentTarget.setPointerCapture(e.pointerId);
-          animation.current?.stop();
         }
-        if (d.moving && !reduced) {
-          const atEnd =
-            (dx > 0 && index === 0) || (dx < 0 && index === stops.length - 1);
-          turn.set(
-            location.turn -
-              Math.max(-0.7, Math.min(0.7, dx / e.currentTarget.clientWidth)) *
-                (atEnd ? 0.17 : 1),
-          );
-        }
+        if (!d.moving) return;
+        const min = location.index - (location.index > 0 ? 1 : 0);
+        const max =
+          location.index + (location.index < stops.length - 1 ? 1 : 0);
+        const target = Math.max(
+          min,
+          Math.min(
+            max,
+            d.start - dx / Math.max(300, e.currentTarget.clientWidth * 0.82),
+          ),
+        );
+        if (animate) motion.move(target, true, paint);
       }}
       onPointerUp={(e) => {
         const d = swipe.current;
+        if (!d || e.pointerId !== d.id) return;
         swipe.current = null;
-        if (!d || e.pointerId !== d.id || !d.moving) return;
+        if (!d.moving) return;
         const dx = e.clientX - d.x;
-        if (Math.abs(dx) > Math.min(90, e.currentTarget.clientWidth * 0.12)) {
-          const dir = dx < 0 ? 1 : -1;
-          if (stops[index + dir]) {
-            step(dir);
-            return;
+        const direction = dx < 0 ? 1 : -1;
+        const farEnough =
+          Math.abs(dx) > Math.min(90, e.currentTarget.clientWidth * 0.16);
+        if (farEnough && index === location.index && stops[index + direction]) {
+          if (turning) {
+            // A drag can interrupt the arrival callback that drains queued taps.
+            if (
+              (motion.position - location.index) *
+                Math.sign(location.index - location.from) >=
+              0
+            )
+              arrive();
+            else settle();
           }
-        }
-        settle();
+          onStep(direction);
+        } else settle();
       }}
-      onPointerCancel={() => {
-        if (swipe.current?.moving) settle();
-        swipe.current = null;
-      }}
+      onPointerCancel={cancelDrag}
+      onLostPointerCapture={cancelDrag}
     >
       <canvas ref={canvas} aria-hidden="true" />
-      <div className="ex-axis">
+      <div ref={axis} className="ex-axis">
         {slots
-          .filter((s) => s.stop && Math.abs(s.position - location.turn) < 2)
+          .filter((s) => s.stop && Math.abs(s.position - location.index) < 2)
           .map((s) => {
-            const live = s.position === location.turn;
+            const live = s.position === location.index;
             return (
               <section
                 key={s.position}
-                style={{ "--wall": -s.position * 90 + "deg" } as CSSProperties}
+                data-position={s.position}
                 className="ex-bay"
                 data-room={s.stop!.piece?.type ?? "entrance"}
                 inert={!live}
@@ -440,12 +473,29 @@ export default function ExhibitStage({
                   }
                   stop={s.stop!}
                   live={live}
-                  onEnter={() => step(1)}
+                  onEnter={() => onStep(1)}
                 />
               </section>
             );
           })}
       </div>
+      <label className="ex-still">
+        <input
+          type="checkbox"
+          checked={still}
+          disabled={prefersStill}
+          onChange={(e) => {
+            const enabled = e.currentTarget.checked;
+            setManualStill(enabled);
+            try {
+              window.localStorage.setItem(stillKey, enabled ? "on" : "off");
+            } catch {
+              /* Session preference still applies. */
+            }
+          }}
+        />
+        Still mode
+      </label>
     </div>
   );
 }
