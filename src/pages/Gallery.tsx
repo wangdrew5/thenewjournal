@@ -1,15 +1,14 @@
-import { readerPath } from "../lib/publicPages";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { verseLine } from "../lib/verse";
 import { Link } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useJournal } from "../lib/useJournal";
-import { matchesPublished } from "../data/publishedIssues";
 import { PREVIEW_ID } from "../lib/preview";
-import { issueName } from "../lib/issueLabel";
-import type { Piece, Publication } from "../data/publications";
-import ShareButton from "../components/pieces/ShareButton";
+import { matchesPublished } from "../data/publishedIssues";
 import { rememberReadingPosition } from "../lib/readingPosition";
+import { SongAudioProvider } from "../lib/SongAudioProvider";
+import type { Piece, Publication } from "../data/publications";
+import { GalleryWalk } from "../components/gallery/GalleryReader";
+import { exhibitsFor } from "../components/gallery/exhibits";
+import { wallPreview } from "../lib/wallPreview";
 import "../components/gallerywall/gallerywall.css";
 
 interface Work {
@@ -20,13 +19,28 @@ interface Work {
 // A few opening lines for the wall. Song lyrics run long, so fewer of them.
 function snippet(piece: Piece) {
   const lines =
-    piece.type === "poem" ? piece.lines : piece.type === "song" ? piece.transcript : [];
-  return lines.filter((line) => line.trim()).slice(0, piece.type === "song" ? 2 : 4);
+    piece.type === "poem"
+      ? piece.lines
+      : piece.type === "song"
+        ? piece.transcript
+        : [];
+  return lines
+    .filter((line) => line.trim())
+    .slice(0, piece.type === "song" ? 2 : 4);
 }
 
-function WorkCard({ work, onOpen }: { work: Work; onOpen: (element: HTMLElement) => void }) {
+function WorkCard({
+  work,
+  onOpen,
+}: {
+  work: Work;
+  onOpen: (element: HTMLElement) => void;
+}) {
   const { piece, publication } = work;
-  const label = piece.type === "poem" ? "Writing" : piece.type[0].toUpperCase() + piece.type.slice(1);
+  const label =
+    piece.type === "poem"
+      ? "Writing"
+      : piece.type[0].toUpperCase() + piece.type.slice(1);
   return (
     <li className={`gw-item gw-${piece.type}`}>
       <button
@@ -53,6 +67,14 @@ function WorkCard({ work, onOpen }: { work: Work; onOpen: (element: HTMLElement)
         )}
         {piece.type === "film" && (
           <span className="gw-screen">
+            {wallPreview(piece.videoSrc) && (
+              <img
+                className="gw-poster"
+                src={wallPreview(piece.videoSrc)}
+                alt=""
+                loading="lazy"
+              />
+            )}
             <span className="gw-play" aria-hidden="true" />
           </span>
         )}
@@ -75,229 +97,115 @@ function WorkCard({ work, onOpen }: { work: Work; onOpen: (element: HTMLElement)
   );
 }
 
-const sourceVerb: Record<Piece["type"], string> = {
-  poem: "Read",
-  art: "See",
-  film: "Watch",
-  song: "Listen to",
-};
-
-// A work looked at closely. Every kind shares one column: its title and maker, then the work.
-function Look({ piece }: { piece: Piece }) {
-  const [audioFailed, setAudioFailed] = useState(false);
-  return (
-    <article className={`gw-look gw-look-${piece.type}`}>
-      <header className="gw-look-head">
-        <h2>{piece.title}</h2>
-        <span>{piece.author}</span>
-      </header>
-      {piece.type === "art" &&
-        (piece.imageSrc ? (
-          <img className="gw-look-image" src={piece.imageSrc} alt={piece.imageAlt ?? `${piece.title} by ${piece.author}`} />
-        ) : (
-          <p className="gw-look-missing">Artwork not yet available.</p>
-        ))}
-      {piece.type === "poem" && (
-        <div className="gw-look-lines">
-          {piece.lines.map((line, index) => (
-            <p key={index}>{verseLine(line)}</p>
-          ))}
-        </div>
-      )}
-      {piece.type === "film" && (
-        <>
-          {piece.videoSrc ? (
-            <video className="gw-look-video" src={piece.videoSrc} controls preload="metadata" />
-          ) : (
-            <p className="gw-look-missing">Film not yet available.</p>
-          )}
-          {piece.logline && <p className="gw-look-note">{piece.logline}</p>}
-        </>
-      )}
-      {piece.type === "song" && (
-        <>
-          {piece.audioSrc ? (
-            <audio
-              className="gw-look-audio"
-              src={piece.audioSrc}
-              controls
-              preload="metadata"
-              aria-label={`Play ${piece.title}`}
-              onError={() => setAudioFailed(true)}
-              onLoadedMetadata={() => setAudioFailed(false)}
-            />
-          ) : (
-            <p className="gw-look-missing">Song not yet available.</p>
-          )}
-          {audioFailed && (
-            <p role="alert" className="gw-look-note">
-              This song could not play right now.
-            </p>
-          )}
-          {piece.transcript.some((line) => line.trim()) && (
-            <section className="gw-look-lines" aria-label={`Transcript of ${piece.title}`}>
-              {piece.transcript.map((line, index) => (
-                <p key={index}>{verseLine(line)}</p>
-              ))}
-            </section>
-          )}
-        </>
-      )}
-    </article>
-  );
-}
-
-function WorkDialog({
-  works,
-  index,
-  onClose,
-  onStep,
-}: {
-  works: Work[];
-  index: number;
-  onClose: () => void;
-  onStep: (offset: -1 | 1) => void;
-}) {
-  const reduced = useReducedMotion();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
-  const { piece, publication } = works[index];
-  useEffect(() => {
-    rememberReadingPosition(publication.id, piece.id);
-  }, [publication.id, piece.id]);
-  function dismiss() {
-    dialog.current?.close();
-    onClose();
-  }
-  useEffect(() => {
-    dialog.current?.showModal();
-    close.current?.focus();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = overflow;
-    };
-  }, []);
-  useEffect(() => {
-    dialog.current?.scrollTo({ top: 0 });
-  }, [index]);
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.target instanceof Element && event.target.closest("audio, video, input, textarea, select")) return;
-      if (event.key === "ArrowRight") onStep(1);
-      else if (event.key === "ArrowLeft") onStep(-1);
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onStep]);
-  return (
-    <motion.dialog
-      ref={dialog}
-      className="gw-dialog"
-      role="dialog"
-      aria-modal="true"
-      aria-label={piece.title}
-      initial={{ opacity: reduced ? 1 : 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: reduced ? 0 : 0.2 }}
-      onCancel={(event) => {
-        event.preventDefault();
-        dismiss();
-      }}
-      onClick={(event) => event.target === event.currentTarget && dismiss()}
-    >
-      <div className="gw-dialog-bar">
-        <div>
-          <span>
-            {index + 1} of {works.length}
-          </span>
-          <ShareButton key={piece.id} publication={publication} piece={piece} />
-          <button ref={close} type="button" onClick={dismiss}>
-            Close
-          </button>
-        </div>
-      </div>
-      <div className="gw-dialog-body">
-        <Look key={piece.id} piece={piece} />
-        <Link
-          className="gw-source"
-          to={readerPath(publication, piece)}
-        >
-          {sourceVerb[piece.type]} it in {publication.caption}, {issueName(publication)}
-        </Link>
-      </div>
-      {works.length > 1 && (
-        <div className="gw-dialog-nav">
-          <button type="button" onClick={() => onStep(-1)}>
-            Previous work
-          </button>
-          <button type="button" onClick={() => onStep(1)}>
-            Next work
-          </button>
-        </div>
-      )}
-    </motion.dialog>
-  );
-}
-
 export default function Gallery() {
-  const reduced = useReducedMotion();
   const journal = useJournal();
-  const [open, setOpen] = useState<number | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
-
-  const all = useMemo<Work[]>(
+  const [index, setIndex] = useState(0);
+  const list = useRef<HTMLDialogElement>(null);
+  const works = useMemo(
     () =>
       journal.publications
-        .filter((p) => p.id !== PREVIEW_ID || !journal.draft || !matchesPublished(journal.draft))
-        .flatMap((publication) => publication.pieces.map((piece) => ({ piece, publication }))),
+        .filter(
+          (p) =>
+            p.id !== PREVIEW_ID ||
+            !journal.draft ||
+            !matchesPublished(journal.draft),
+        )
+        .flatMap(exhibitsFor),
     [journal.publications, journal.draft],
   );
-  const works = all;
-
-  function step(offset: -1 | 1) {
-    setOpen((current) =>
-      current === null ? null : (current + offset + works.length) % works.length,
-    );
-  }
-  function close() {
-    setOpen(null);
-    opener.current?.focus();
-  }
-  return (
-    <main className="gw-page mx-auto max-w-6xl px-6 pb-24 sm:px-10">
-      <motion.header
-        className="gw-heading"
-        initial={{ opacity: reduced ? 1 : 0, y: reduced ? 0 : 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: reduced ? 0 : 0.4 }}
-      >
+  const stops = useMemo(
+    () =>
+      works.length
+        ? [
+            {
+              publication: works[0].publication,
+              variant: 0,
+              catalogSize: works.length,
+            },
+            ...works,
+          ]
+        : [],
+    [works],
+  );
+  const current = Math.min(index, Math.max(0, stops.length - 1));
+  const step = useCallback(
+    (dir: -1 | 1) =>
+      setIndex((n) => Math.max(0, Math.min(stops.length - 1, n + dir))),
+    [stops.length],
+  );
+  useEffect(() => {
+    const stop = stops[current];
+    if (stop?.piece)
+      rememberReadingPosition(stop.publication.id, stop.piece.id, true);
+  }, [stops, current]);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.altKey ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        (e.target as Element)?.closest(
+          "input, textarea, select, audio, video, dialog, .song-player, [contenteditable]",
+        )
+      )
+        return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        step(e.key === "ArrowRight" ? 1 : -1);
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [step]);
+  if (!stops.length)
+    return (
+      <main className="gw-page">
+        <Link to="/">← All issues</Link>
         <h1>Gallery</h1>
-      </motion.header>
-      {all.length === 0 ? (
-        <p className="gw-empty">The first works are on their way.</p>
-      ) : (
-        <>
+        <p>The first works are on their way.</p>
+      </main>
+    );
+  return (
+    <SongAudioProvider>
+      <GalleryWalk
+        stops={stops}
+        index={current}
+        goTo={setIndex}
+        step={step}
+        catalog
+      >
+        <button
+          className="micro-button"
+          onClick={() => list.current?.showModal()}
+          aria-haspopup="dialog"
+        >
+          All works
+        </button>
+        <dialog ref={list} className="ex-catalog" aria-label="All works">
+          <header>
+            <h2>All works</h2>
+            <form method="dialog">
+              <button className="micro-button">Close</button>
+            </form>
+          </header>
           <ul className="gw-wallgrid">
-            {works.map((work, index) => (
-              <WorkCard
-                key={`${work.publication.id}:${work.piece.id}`}
-                work={work}
-                onOpen={(element) => {
-                  opener.current = element;
-                  setOpen(index);
-                }}
-              />
-            ))}
+            {works.map(
+              (work, n) =>
+                work.piece && (
+                  <WorkCard
+                    key={work.publication.id + ":" + work.piece.id}
+                    work={{ publication: work.publication, piece: work.piece }}
+                    onOpen={() => {
+                      list.current?.close();
+                      setIndex(n + 1);
+                    }}
+                  />
+                ),
+            )}
           </ul>
-        </>
-      )}
-      <AnimatePresence>
-        {open !== null && works[open] && (
-          <WorkDialog key="dialog" works={works} index={open} onClose={close} onStep={step} />
-        )}
-      </AnimatePresence>
-    </main>
+        </dialog>
+      </GalleryWalk>
+    </SongAudioProvider>
   );
 }

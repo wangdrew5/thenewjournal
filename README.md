@@ -9,7 +9,7 @@ A React publication reader for writing, artwork, films, and songs by incarcerate
 Each publication opens from its cover tile on the home page: the cover grows to fill the screen in that issue's palette and hands off to its own reader.
 
 - **Surreal edition** (`theme: "surreal"`) — a two-page magazine over animated, hand-built SVG dreamscapes (`src/components/surreal/`). Pages turn with a 3D page flip around the spine; the backdrop crossfades to a new scene as you read and leans with the mouse. Phones get a single page that peels away.
-- **Gallery edition** (`theme: "museum"`) — white gallery walls, spotlight and floor (`src/components/gallery/`). Each piece is hung like a work with soft layered shadows and a museum wall label; the carousel slides between works, with neighbours peeking in and drag/swipe support.
+- **Gallery edition** (`theme: "museum"`) — an exhibition built in Three.js (`src/components/gallery/`). A quarter-turn takes the visitor between a reading room, art gallery, screening room, and listening room. Visitors can drag, swipe, or use the navigation controls. Reduced motion switches rooms immediately.
 
 Both readers share URL-based page state (`src/lib/useIssueNav.ts`), so direct links, the contents dialog, arrow keys (plus Home/End), and bookmarks behave the same. The scenes and gallery sculpture are decorative brand artwork, never attributed to contributors.
 
@@ -20,7 +20,7 @@ The home page has the masthead title and the staged issue covers; in development
 A song (`type: "song"`) has a title, an artist or performer credit, a direct audio-file link (`audioSrc`), and an optional transcript (`transcript`, one string per line; empty strings are the blank lines between verses).
 
 - **Surreal edition:** the left page carries the title, credit, and player over the illustration; the right page holds the transcript in the book's paper and type. Long transcripts scroll on one page. On phones the player sits above the transcript.
-- **Gallery edition:** the title, credit, and player stay at the top of the work; the transcript scrolls beneath them. The wall label reads "Song, recorded audio".
+- **Gallery edition:** the listening room pairs the title and performer credit with a player and scrollable transcript.
 
 Playback uses one audio element per visit to an issue (`src/lib/SongAudioProvider.tsx`). The book draws temporary copies of a page while it turns; those copies show the same playback state but are inert, so a turn never duplicates or restarts a song, and only one song can play. Songs never autoplay. Leaving a song's page pauses it and keeps its place for the rest of the visit; leaving the reader stops it. Player controls and transcript scrolling never turn the page.
 
@@ -50,7 +50,7 @@ In a poem's text (or a song transcript), a line wrapped in asterisks, like `*Thi
 
 Drafts save in this browser until you publish. **Download issue** saves a portable JSON copy including embedded images (an uploaded song is referenced by its path, not copied into the file); **Restore issue** validates and opens downloaded files up to 8 MB, with confirmation before replacing existing work. A cover is optional. JPG, PNG, and WebP images under 1 MB are supported. Films use direct HTTPS MP4/WebM links, not video-platform page links. Songs use a direct HTTPS audio link or an uploaded audio file. Issue files saved before songs or publishing existed still restore. **Start over** clears the draft after confirmation.
 
-The reader supports arrow keys, a contents panel, direct links to pieces, and bookmarks saved on the current device. Motion follows the visitor's reduced-motion preference. The editor animates piece arrivals, removals, reordering, selection, preview changes, save confirmation, image arrivals, and control feedback. Writing appears immediately while typing; the Gallery edition reveals lines with a capped delay.
+The reader supports arrow keys, a contents panel, direct links to pieces, and bookmarks saved on the current device. Motion follows the visitor's reduced-motion preference. The editor animates piece arrivals, removals, reordering, selection, preview changes, save confirmation, image arrivals, and control feedback. Writing appears immediately while typing.
 
 ## Local development
 

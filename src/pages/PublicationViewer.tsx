@@ -6,8 +6,8 @@ import GalleryReader from "../components/gallery/GalleryReader";
 import { SongAudioProvider } from "../lib/SongAudioProvider";
 
 // Each issue theme has its own reading engine: the Surreal edition is a
-// page-flip book over dreamscapes, the Gallery edition a white-walled
-// carousel of hung works.
+// page-flip book over dreamscapes, the Gallery edition a set of rooms
+// on a revolving stage.
 export default function PublicationViewer() {
   const { pubId, slug } = useParams();
   const [query] = useSearchParams();

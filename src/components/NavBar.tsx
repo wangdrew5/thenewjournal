@@ -87,7 +87,7 @@ export default function NavBar() {
     };
   }, [menuOpen]);
   // Issues are immersive: each reader brings its own minimal chrome.
-  if (pathname.startsWith("/publication/")) return null;
+  if (pathname.startsWith("/publication/") || pathname.replace(/\/$/, "") === "/gallery") return null;
   return (
     <header
       ref={header}

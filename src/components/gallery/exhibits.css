@@ -1,0 +1,396 @@
+/* The DOM mounts sit at the same focal distance and yaw as their WebGL walls. */
+.ex-stage {
+  --lens: 700px;
+  --pivot: 0deg;
+  --display: "Cormorant Garamond", Georgia, serif;
+  --ivory: #f3ead3;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  perspective: var(--lens);
+  perspective-origin: 50% 50%;
+  background: #283c38;
+  touch-action: pan-y pinch-zoom;
+  container-type: size;
+}
+.ex-stage canvas,
+.ex-axis,
+.ex-bay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ex-stage canvas {
+  pointer-events: none;
+}
+.ex-axis {
+  transform-style: preserve-3d;
+  transform: translateZ(var(--lens)) rotateY(var(--pivot));
+  pointer-events: none;
+}
+.ex-bay {
+  transform: rotateY(var(--wall)) translateZ(calc(-1 * var(--lens)));
+  backface-visibility: hidden;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.ex-bay > * {
+  pointer-events: auto;
+}
+.ex-bay[inert] {
+  pointer-events: none;
+}
+.ex-stage[data-rendered="false"] .ex-bay {
+  background:
+    radial-gradient(ellipse at 42% 24%, var(--wash), transparent 70%),
+    linear-gradient(to bottom, var(--plaster) 82%, #453e36 82%);
+}
+.ex-bay[data-room="entrance"] {
+  --wash: #536e59;
+  --plaster: #263e35;
+}
+.ex-bay[data-room="poem"] {
+  --wash: #54728a;
+  --plaster: #26394f;
+}
+.ex-bay[data-room="art"] {
+  --wash: #ba865f;
+  --plaster: #824831;
+}
+.ex-bay[data-room="film"] {
+  --wash: #552b37;
+  --plaster: #261b26;
+}
+.ex-bay[data-room="song"] {
+  --wash: #666a4c;
+  --plaster: #333f35;
+}
+.ex-bay :is(h1, h2, p, figure) {
+  margin: 0;
+}
+.ex-entrance {
+  text-align: center;
+  max-width: 72%;
+  color: #fff4d8;
+  text-shadow: 0 2px 8px #111b15;
+}
+.ex-cover {
+  display: block;
+  max-width: 70%;
+  max-height: 22cqh;
+  margin: 0 auto 1cqh;
+  object-fit: contain;
+}
+.ex-entrance > p:first-of-type,
+.ex-credit > p {
+  font:
+    500 clamp(12px, 1.2vw, 16px)/1.4 "Lato",
+    sans-serif;
+  letter-spacing: 0.045em;
+}
+.ex-entrance h1 {
+  font: 500 clamp(50px, 9vw, 144px)/1 var(--display);
+  letter-spacing: -0.038em;
+  margin: 0.14em 0 0.16em;
+  text-wrap: balance;
+}
+.ex-entrance > p:last-of-type {
+  font: italic 500 clamp(17px, 2vw, 26px)/1.3 var(--display);
+}
+.ex-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  margin-top: clamp(12px, 4cqh, 36px);
+  padding: 0 17px;
+  border: 1px solid #eadab078;
+  background: #172d24ed;
+  color: #ffefd2;
+  cursor: pointer;
+}
+.ex-enter:hover {
+  background: #274537;
+}
+.ex-writing,
+.ex-listening,
+.ex-painting {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(18px, 3vw, 52px);
+  width: min(64%, 940px);
+  max-height: 78%;
+  min-height: 0;
+}
+.ex-credit {
+  color: var(--ivory);
+  text-shadow: 0 1px 5px #13212dde;
+}
+.ex-credit h2 {
+  font: 500 clamp(32px, 4.8vw, 86px)/0.98 var(--display);
+  letter-spacing: -0.036em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  margin: 0.2em 0 0.22em;
+}
+.ex-credit > span {
+  display: block;
+  font:
+    400 clamp(13px, 1.25vw, 18px)/1.4 "Lato",
+    sans-serif;
+}
+.ex-scroll {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #998a71 transparent;
+  touch-action: pan-y pinch-zoom;
+}
+.ex-scroll:focus-visible {
+  outline-offset: 2px;
+}
+.ex-manuscript {
+  max-height: 65cqh;
+  padding: clamp(18px, 2.4vw, 40px);
+  color: #28251f;
+  background: #eee3ca;
+  box-shadow:
+    inset 0 0 0 1px #f8f2df,
+    0 2px 0 #ab9978,
+    3px 5px 0 #24333b,
+    6px 13px 24px #06101855;
+}
+.ex-lines {
+  font:
+    400 clamp(15px, 1.36vw, 21px)/1.53 Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.ex-painting {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.83fr);
+  width: min(69%, 980px);
+  gap: clamp(15px, 2.4vw, 38px);
+}
+.ex-painting figure {
+  justify-self: end;
+  width: fit-content;
+  max-width: 100%;
+  padding: clamp(6px, 1.1vw, 17px);
+  background: #e7decc;
+  border: clamp(4px, 0.53vw, 8px) solid #423123;
+  box-shadow:
+    inset 0 0 0 1px #ab9273,
+    1px 2px 0 #bb9970,
+    4px 8px 14px #341e1d66;
+}
+.ex-painting img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 53cqh;
+  object-fit: contain;
+}
+.ex-art-label {
+  padding: clamp(14px, 1.6vw, 23px);
+  max-height: 43cqh;
+  background: #ece4cf;
+  color: #28251f;
+  box-shadow:
+    1px 2px 0 #9c856a,
+    3px 5px 6px #492b2445;
+}
+.ex-art-label .ex-credit {
+  color: #30291f;
+  text-shadow: none;
+}
+.ex-art-label .ex-credit h2 {
+  font-size: clamp(24px, 2.8vw, 47px);
+  line-height: 1.02;
+}
+.ex-art-label .ex-credit > :is(p, span) {
+  font-size: 13px;
+}
+.ex-art-label > p {
+  margin-top: 10px;
+  white-space: pre-line;
+  font:
+    400 clamp(14px, 1.05vw, 17px)/1.48 Georgia,
+    serif;
+}
+.ex-screening {
+  width: min(56%, 800px);
+  display: grid;
+  gap: 10px;
+  align-content: center;
+  justify-items: center;
+}
+.ex-screen {
+  background: #0b0b0c;
+  border: 5px solid #1a161b;
+  box-shadow: 0 3px 12px #14090ec9;
+  width: min(100%, 72cqh);
+  color: var(--ivory);
+  text-align: center;
+}
+.ex-screen video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  max-height: 46cqh;
+  object-fit: contain;
+}
+.ex-program {
+  max-width: 100%;
+  max-height: 19cqh;
+  padding: 8px 16px;
+  background: #20191cee;
+  color: #f1ddc9;
+  text-align: center;
+}
+.ex-program .ex-credit :is(p, span),
+.ex-program > p {
+  font-size: clamp(11px, 1vw, 14px);
+}
+.ex-program .ex-credit h2 {
+  font: 500 clamp(21px, 2.6vw, 43px)/1.1 var(--display);
+  margin: 0.08em 0;
+}
+.ex-program > p {
+  margin-top: 4px;
+}
+.ex-listening {
+  width: min(59%, 890px);
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.15fr);
+}
+.ex-console {
+  min-width: 0;
+  max-height: 65cqh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: clamp(14px, 2vw, 26px);
+  background: #212623;
+  border: 4px solid #76573b;
+  box-shadow:
+    0 2px 0 #b58758,
+    3px 8px 18px #15181188;
+  color: #f2eada;
+}
+.ex-console .song-player {
+  min-width: 0;
+  flex: none;
+}
+.ex-lyrics {
+  padding: 4px 3px 0;
+  max-height: 32cqh;
+}
+.ex-lyrics .ex-lines {
+  font-size: clamp(14px, 1.16vw, 18px);
+}
+@container (max-width:740px) {
+  .ex-writing,
+  .ex-painting,
+  .ex-listening {
+    width: min(75%, 540px);
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: clamp(10px, 2cqh, 18px);
+  }
+  .ex-credit h2 {
+    font-size: clamp(29px, 7.8vw, 54px);
+  }
+  .ex-credit > span {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .ex-credit > p {
+    font-size: 12px;
+  }
+  .ex-manuscript {
+    max-height: 46cqh;
+    padding: clamp(14px, 4.2vw, 24px);
+  }
+  .ex-painting {
+    width: min(72%, 420px);
+    justify-items: center;
+  }
+  .ex-painting figure {
+    justify-self: center;
+  }
+  .ex-painting img {
+    max-height: 40cqh;
+  }
+  .ex-art-label {
+    max-height: 21cqh;
+    width: 100%;
+  }
+  .ex-art-label .ex-credit h2 {
+    font-size: 23px;
+  }
+  .ex-art-label .ex-credit > p {
+    display: none;
+  }
+  .ex-screening {
+    width: 84%;
+  }
+  .ex-screen {
+    width: 100%;
+  }
+  .ex-program {
+    max-height: 24cqh;
+  }
+  .ex-console {
+    max-height: 47cqh;
+  }
+  .ex-lyrics {
+    max-height: 26cqh;
+  }
+  .ex-entrance {
+    max-width: 82%;
+  }
+}
+@container (max-height:350px) and (min-aspect-ratio:1.25) {
+  .ex-writing,
+  .ex-painting,
+  .ex-listening {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 20px;
+    width: 68%;
+  }
+  .ex-credit h2 {
+    font-size: clamp(24px, 7cqh, 40px);
+  }
+  .ex-manuscript,
+  .ex-console,
+  .ex-art-label {
+    max-height: 67cqh;
+    padding: 12px;
+  }
+  .ex-lyrics {
+    max-height: 23cqh;
+  }
+  .ex-screening {
+    width: 74%;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 12px;
+  }
+  .ex-program {
+    max-height: 57cqh;
+  }
+  .ex-screen video {
+    max-height: 54cqh;
+  }
+  .ex-painting img {
+    max-height: 53cqh;
+  }
+  .ex-entrance h1 {
+    font-size: clamp(34px, 15cqh, 62px);
+  }
+}

@@ -10,14 +10,13 @@ import PageHead from "./components/PageHead";
 import NavBar from "./components/NavBar";
 import GlowField from "./components/GlowField";
 import TableScene from "./components/table/TableScene";
-import GalleryWall from "./components/gallerywall/GalleryWall";
-import Gallery from "./pages/Gallery";
 import Home from "./pages/Home";
 import About from "./pages/About";
 import Partners from "./pages/Partners";
 import { JournalProvider } from "./lib/JournalContext";
 import EnterOverlay from "./components/EnterOverlay";
 
+const Gallery = lazy(() => import("./pages/Gallery"));
 const PublicationViewer = lazy(() => import("./pages/PublicationViewer"));
 
 // The editor is a developer tool: it is only bundled and routed under `npm run dev`.
@@ -38,7 +37,7 @@ function Backdrop() {
     else delete document.documentElement.dataset.page;
   }, [table, pathname]);
   if (pathname.startsWith("/publication/")) return null;
-  if (pathname === "/gallery") return <GalleryWall />;
+  if (pathname === "/gallery") return null;
   return table ? <TableScene /> : <GlowField />;
 }
 
@@ -66,7 +65,7 @@ function AnimatedRoutes() {
             path="/preview"
             element={Preview ? <Suspense fallback={null}><Preview /></Suspense> : <Navigate to="/" replace />}
           />
-          <Route path="/gallery" element={<Gallery />} />
+          <Route path="/gallery" element={<Suspense fallback={null}><Gallery /></Suspense>} />
           <Route path="/about" element={<About />} />
           <Route path="/partners" element={<Partners />} />
           <Route path="/publication/:pubId/:slug?" element={<Suspense fallback={null}><PublicationViewer /></Suspense>} />
