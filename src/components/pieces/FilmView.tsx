@@ -23,7 +23,7 @@ export default function FilmView({ piece }: Props) {
         transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
         className="mx-auto max-w-3xl"
       >
-        <FilmPlayer glow={piece.glow} videoSrc={piece.videoSrc} />
+        <FilmPlayer glow={piece.glow} videoSrc={piece.videoSrc} title={piece.title} />
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

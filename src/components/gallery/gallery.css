@@ -224,3 +224,36 @@
     display: none;
   }
 }
+
+/* An issue's number marks where its works begin among the ticks. */
+.gal-ticks .gal-tick-issue {
+  width: auto;
+  min-width: 24px;
+  padding-inline: 3px;
+  margin-left: 6px;
+  color: #9d9786;
+  font: 600 10.5px / 1 "Lato", sans-serif;
+  letter-spacing: 0.06em;
+}
+.gal-ticks .gal-tick-issue::after {
+  content: none;
+}
+.gal-ticks .gal-tick-issue:is([aria-current], [data-within]) {
+  color: #efc789;
+}
+.gal-ticks .gal-tick-issue[aria-current] {
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+@media (max-width: 420px) {
+  .gal-ticks button {
+    width: 20px;
+  }
+  .gal-ticks button::after {
+    width: 14px;
+  }
+  .gal-ticks .gal-tick-issue {
+    min-width: 20px;
+    margin-left: 3px;
+  }
+}

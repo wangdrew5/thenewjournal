@@ -106,3 +106,21 @@
     padding-right: max(24px, env(safe-area-inset-right));
   }
 }
+
+.journal-skip {
+  position: absolute;
+  top: 8px;
+  left: max(16px, env(safe-area-inset-left));
+  z-index: 1;
+  padding: 12px 18px;
+  transform: translateY(calc(-100% - 12px));
+  background: #f5edde;
+}
+:root[data-scene="table"] body .site-header a.journal-skip { color: #30271e; }
+.journal-skip:focus { transform: none; outline: 2px solid #80482e; }
+@media (max-width: 640px) {
+  :root[data-scene="table"][data-mode="light"] .site-nav-links {
+    background: #fcf3e3;
+    border-color: #79634d;
+  }
+}

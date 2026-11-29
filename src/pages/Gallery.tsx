@@ -1,13 +1,15 @@
-import { Link } from "react-router-dom";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouteNavigation } from "../lib/routeNavigation";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useLayoutEffect, useRef } from "react";
 import { useJournal } from "../lib/useJournal";
 import { PREVIEW_ID } from "../lib/preview";
 import { matchesPublished } from "../data/publishedIssues";
+import { galleryPath, workSlug } from "../lib/publicPages";
 import { rememberReadingPosition } from "../lib/readingPosition";
 import { SongAudioProvider } from "../lib/SongAudioProvider";
 import type { Piece, Publication } from "../data/publications";
 import { GalleryWalk } from "../components/gallery/GalleryReader";
-import { exhibitsFor } from "../components/gallery/exhibits";
+import { exhibitsFor, type Exhibit } from "../components/gallery/exhibits";
 import { wallPreview } from "../lib/wallPreview";
 import "../components/gallerywall/gallerywall.css";
 
@@ -99,9 +101,13 @@ function WorkCard({
 
 export default function Gallery() {
   const journal = useJournal();
-  const [index, setIndex] = useState(0);
+  const [query] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useRouteNavigation();
+  const navigate = useNavigate();
+  const catalogButton = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDialogElement>(null);
-  const works = useMemo(
+  const groups = useMemo(
     () =>
       journal.publications
         .filter(
@@ -110,33 +116,64 @@ export default function Gallery() {
             !journal.draft ||
             !matchesPublished(journal.draft),
         )
-        .flatMap(exhibitsFor),
+        .map(exhibitsFor)
+        .filter((works) => works.length),
     [journal.publications, journal.draft],
   );
-  const stops = useMemo(
-    () =>
-      works.length
-        ? [
-            {
-              publication: works[0].publication,
-              variant: 0,
-              catalogSize: works.length,
-            },
-            ...works,
-          ]
-        : [],
-    [works],
-  );
-  const current = Math.min(index, Math.max(0, stops.length - 1));
-  const step = useCallback(
-    (dir: -1 | 1) =>
-      setIndex((n) => Math.max(0, Math.min(stops.length - 1, n + dir))),
-    [stops.length],
-  );
+  const works = useMemo(() => groups.flat(), [groups]);
+  // With more than one issue on show, each issue opens with a wall of its own, so
+  // visitors can tell where one issue ends and the next begins.
+  const stops = useMemo(() => {
+    if (!works.length) return [];
+    const divided = groups.length > 1;
+    const walk: Exhibit[] = [];
+    const issues: NonNullable<Exhibit["issues"]> = [];
+    for (const group of groups) {
+      if (divided) {
+        const publication = group[0].publication;
+        issues.push({ publication, works: group.length, at: walk.length + 1 });
+        walk.push({ publication, variant: 1, threshold: true });
+      }
+      walk.push(...group);
+    }
+    return [
+      {
+        publication: works[0].publication,
+        variant: 0,
+        catalogSize: works.length,
+        issues: divided ? issues : undefined,
+      },
+      ...walk,
+    ];
+  }, [groups, works]);
+  const issueId = query.get("issue");
+  const slug = query.get("work");
+  const current = Math.max(0, stops.findIndex(stop =>
+    stop.publication.id === issueId &&
+    (stop.piece
+      ? workSlug(stop.publication, stop.piece) === slug
+      : !!stop.threshold && !slug),
+  ));
+  const requested = useRef(current);
+  useLayoutEffect(() => { requested.current = current; }, [current]);
+  const goTo = useCallback((index: number, turnPage = false) => {
+    const stop = stops[index];
+    if (!stop || (index === requested.current && (turnPage || !location.state?.turnPage))) return;
+    requested.current = index;
+    const path = stop.piece
+      ? galleryPath(stop.publication, stop.piece)
+      : stop.threshold
+        ? "/gallery/?" + new URLSearchParams({ issue: stop.publication.id })
+        : "/gallery/";
+    navigate(path, { replace: true, state: { turnPage } });
+  }, [navigate, stops, location.state]);
+  const step = useCallback((dir: -1 | 1) => {
+    goTo(requested.current + dir, true);
+  }, [goTo]);
   useEffect(() => {
     const stop = stops[current];
     if (stop?.piece)
-      rememberReadingPosition(stop.publication.id, stop.piece.id, true);
+      rememberReadingPosition(stop.publication.id, stop.piece.id, "catalog");
   }, [stops, current]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -171,18 +208,21 @@ export default function Gallery() {
       <GalleryWalk
         stops={stops}
         index={current}
-        goTo={setIndex}
+        turnPage={navigationType === "REPLACE" && location.state?.turnPage === true}
+        goTo={goTo}
         step={step}
         catalog
       >
         <button
+          ref={catalogButton}
           className="micro-button"
           onClick={() => list.current?.showModal()}
           aria-haspopup="dialog"
         >
           All works
         </button>
-        <dialog ref={list} className="ex-catalog" aria-label="All works">
+        <dialog ref={list} className="ex-catalog" aria-label="All works"
+          onClose={() => catalogButton.current?.focus({ preventScroll: true })}>
           <header>
             <h2>All works</h2>
             <form method="dialog">
@@ -191,14 +231,14 @@ export default function Gallery() {
           </header>
           <ul className="gw-wallgrid">
             {works.map(
-              (work, n) =>
+              (work) =>
                 work.piece && (
                   <WorkCard
                     key={work.publication.id + ":" + work.piece.id}
                     work={{ publication: work.publication, piece: work.piece }}
                     onOpen={() => {
                       list.current?.close();
-                      setIndex(n + 1);
+                      goTo(stops.indexOf(work));
                     }}
                   />
                 ),

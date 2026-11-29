@@ -12,6 +12,7 @@ export default function IssueContents({
   onSelect,
   onCover,
 }: Props) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   function show() {
@@ -24,6 +25,7 @@ export default function IssueContents({
   return (
     <>
       <button
+        ref={trigger}
         className="contents-trigger micro-button"
         type="button"
         aria-haspopup="dialog"
@@ -46,7 +48,10 @@ export default function IssueContents({
         ref={dialog}
         className="issue-dialog"
         aria-labelledby="issue-contents-title"
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          trigger.current?.focus({ preventScroll: true });
+        }}
         onClick={(event) => {
           if (event.target !== event.currentTarget) return;
           const rect = event.currentTarget.getBoundingClientRect();

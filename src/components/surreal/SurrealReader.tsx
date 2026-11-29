@@ -15,11 +15,14 @@ import {
   useIssueNav,
   useMediaQuery,
 } from "../../lib/useIssueNav";
+import { useReadingDepth } from "../../lib/useReadingDepth";
 import { useFinishEnterOnMount } from "../../lib/enterTransition";
 import { PREVIEW_ID } from "../../lib/preview";
 import { partnerById, partnerLogoUrl } from "../../data/partners";
 import IssueContents from "../pieces/IssueContents";
 import SongPlayer from "../pieces/SongPlayer";
+import FilmEmbed from "../pieces/FilmEmbed";
+import { embeddedId } from "../../lib/film";
 import ReadingControls from "./ReadingControls";
 import ShareButton from "../pieces/ShareButton";
 import { useCurrentSong } from "../../lib/useSongAudio";
@@ -30,7 +33,7 @@ import "./surreal.css";
 import { issueName } from "../../lib/issueLabel";
 import { songCredit, verseLine } from "../../lib/verse";
 
-const FLIP_SECONDS = 0.95;
+const FLIP_SECONDS = 0.64;
 const sceneFor = (index: number) => index % SCENE_COUNT;
 
 interface Flip {
@@ -221,6 +224,7 @@ function TextFace({
   startAt,
   scrolls,
   onRestart,
+  live,
 }: {
   publication: Publication;
   page: MagazinePage;
@@ -229,6 +233,7 @@ function TextFace({
   startAt: number;
   scrolls: Map<string, number>;
   onRestart: () => void;
+  live: boolean;
 }) {
   const piece = page.piece!;
   const body = useRef<HTMLDivElement>(null);
@@ -258,7 +263,9 @@ function TextFace({
         {piece.type === "song" && <Transcript song={piece} />}
         {piece.type === "film" && (
           <div className="sr-film">
-            {piece.videoSrc ? (
+            {embeddedId(piece.videoSrc) ? (
+              <FilmEmbed src={piece.videoSrc!} title={piece.title} live={live} className="sr-film-embed" />
+            ) : piece.videoSrc ? (
               <video src={piece.videoSrc} controls preload="metadata" />
             ) : (
               <div className="sr-film-empty">
@@ -358,7 +365,7 @@ export default function SurrealReader({ publication }: { publication: Publicatio
 function SurrealBook({ publication }: { publication: Publication }) {
   useFinishEnterOnMount();
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const { pages, index, page, goTo, step, goToPiece } = useIssueNav(publication);
+  const { pages, index, page, goTo, step, goToPiece, turnPage } = useIssueNav(publication);
   useCurrentSong(page.piece);
   // The cover only uses italic Cormorant. Fetch the faces the pages use as soon as the reader
   // opens; otherwise they load during the first turn and the text swaps font (and rewraps)
@@ -377,7 +384,8 @@ function SurrealBook({ publication }: { publication: Publication }) {
     }
   }, [publication]);
   const spread = useMediaQuery("(min-width: 900px)");
-  const flipSeconds = spread ? FLIP_SECONDS : 0.5;
+  const animateTurn = turnPage && !reduced;
+  const flipSeconds = spread ? FLIP_SECONDS : 0.42;
   const last = pages.length - 1;
 
   // `shown` is the page at rest and the URL `index` is the latest page asked for. A flip
@@ -389,16 +397,17 @@ function SurrealBook({ publication }: { publication: Publication }) {
   );
   // A leaf cannot keep its geometry when a spread becomes a single page. Finish
   // on the latest request rather than restarting that turn in the other layout.
-  if (view.spread !== spread || (reduced && view.flip)) {
+  if (view.spread !== spread || (!animateTurn && view.flip)) {
     setView({ shown: index, flip: null, n: view.n, spread });
   } else if (!view.flip && view.shown !== index) {
     setView(
-      reduced
+      !animateTurn
         ? { shown: index, flip: null, n: view.n, spread }
         : { shown: view.shown, flip: { id: view.n + 1, from: view.shown, to: index }, n: view.n + 1, spread },
     );
   }
   const { shown, flip } = view;
+  const stage = useReadingDepth(publication.id, page.piece?.id, !flip && shown === index, spread);
 
   useLayoutEffect(() => {
     function finishForResize() {
@@ -461,6 +470,7 @@ function SurrealBook({ publication }: { publication: Publication }) {
         startAt={flip && i === flip.from ? scrolls.get(p.id) ?? 0 : 0}
         scrolls={scrolls}
         onRestart={restart}
+        live={!copy && i === index && !flip}
       />
     );
   };
@@ -522,7 +532,7 @@ function SurrealBook({ publication }: { publication: Publication }) {
     if (!spread && pages[index]?.piece) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const ratio = (event.clientX - rect.left) / rect.width;
-    if (closed) return goTo(1);
+    if (closed) return step(1);
     step(ratio < (spread ? 0.5 : 0.3) ? -1 : 1);
   }
 
@@ -530,7 +540,7 @@ function SurrealBook({ publication }: { publication: Publication }) {
   return (
     // The backdrop changes once a turn has landed, so its crossfade never competes with the turn.
     <div className="sr-reader" data-scene={sceneFor(shown)}>
-      <DreamScape scene={sceneFor(shown)} paused={flip !== null} />
+      <DreamScape scene={sceneFor(shown)} paused={flip !== null} instant={!turnPage} />
       <div className="sr-chrome sr-top">
         <Link to="/" className="sr-pill sr-back">
           <span aria-hidden="true">←</span> All issues
@@ -557,12 +567,12 @@ function SurrealBook({ publication }: { publication: Publication }) {
         </div>
       </div>
 
-      <main className="sr-stage" inert={flip !== null} aria-busy={flip !== null}>
+      <main ref={stage} className="sr-stage" inert={flip !== null} aria-busy={flip !== null}>
         <motion.div
           className={`sr-book ${spread ? "is-spread" : "is-single"} ${closed ? "is-closed" : ""}`}
           initial={false}
           animate={{ x: closed ? "-25%" : "0%" }}
-          transition={{ duration: reduced ? 0 : flipSeconds, ease: [0.45, 0.05, 0.2, 1] }}
+          transition={{ duration: animateTurn ? flipSeconds : 0, ease: [0.45, 0.05, 0.2, 1] }}
           onClick={onClick}
           onPointerDown={(e) => {
             skipTouchClick.current = false;
@@ -627,11 +637,11 @@ function SurrealBook({ publication }: { publication: Publication }) {
       </main>
 
       <nav className="sr-chrome sr-bottom" aria-label="Pages">
-        <button type="button" className="sr-round" aria-label="Previous page" disabled={index === 0} onClick={() => step(-1)}>
+        <button type="button" className="sr-round" aria-label="Previous page" disabled={index === 0} onClick={event => step(-1, event.detail !== 0)}>
           ←
         </button>
         <div className="sr-progress">
-          <span className="sr-position" aria-live="polite" aria-atomic="true">
+          <span className="sr-position" aria-hidden="true">
             {index === 0 ? "Cover" : `${index} / ${last}`}
           </span>
           <span className="sr-stars" aria-hidden="true">
@@ -640,10 +650,10 @@ function SurrealBook({ publication }: { publication: Publication }) {
                 <i key={p.id} className={i === index ? "is-on" : i < index ? "is-past" : ""} />
               ))}
           </span>
-          <span className="sr-now">{piece?.title ?? publication.caption}</span>
+          <span className="sr-now" aria-live="polite" aria-atomic="true">{piece?.title ?? publication.caption}</span>
         </div>
         {piece && index === last && publication.id !== PREVIEW_ID ? <IssueSubscription /> : (
-        <button type="button" className="sr-round" aria-label="Next page" disabled={index === last} onClick={() => step(1)}>
+        <button type="button" className="sr-round" aria-label="Next page" disabled={index === last} onClick={event => step(1, event.detail !== 0)}>
           →
         </button>
         )}

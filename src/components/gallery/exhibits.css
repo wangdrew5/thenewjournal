@@ -1,4 +1,4 @@
-/* The work and its type keep a steady reading plane while the stage changes. */
+/* Each work is mounted on the same wall as its scenery. */
 .ex-stage {
   --display: "Cormorant Garamond", Georgia, serif;
   --ivory: #f3ead3;
@@ -25,13 +25,13 @@
   pointer-events: none;
 }
 .ex-bay {
-  opacity: 0;
+  visibility: hidden;
   display: grid;
   place-items: center;
   pointer-events: none;
 }
 .ex-bay:not([inert]) {
-  opacity: 1;
+  visibility: visible;
 }
 .ex-bay > * {
   pointer-events: auto;
@@ -40,9 +40,20 @@
   pointer-events: none;
 }
 .ex-stage[data-rendered="false"] .ex-bay {
+  isolation: isolate;
+}
+.ex-stage[data-rendered="false"] .ex-bay::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -50%;
+  width: var(--wall-width, 100%);
+  height: 200%;
+  transform: translateX(-50%);
+  z-index: -1;
   background:
-    radial-gradient(ellipse at 42% 24%, var(--wash), transparent 70%),
-    linear-gradient(to bottom, var(--plaster) 82%, #453e36 82%);
+    radial-gradient(ellipse at 42% 37%, var(--wash), transparent 70%),
+    linear-gradient(to bottom, var(--plaster) 66%, #453e36 66%);
 }
 .ex-bay[data-room="entrance"] {
   --wash: #536e59;
@@ -87,7 +98,7 @@
     sans-serif;
   letter-spacing: 0.045em;
 }
-.ex-entrance h1 {
+.ex-entrance :is(h1, h2) {
   font: 500 clamp(50px, 9vw, 144px) / 1 var(--display);
   letter-spacing: -0.038em;
   margin: 0.14em 0 0.16em;
@@ -151,8 +162,10 @@
   outline-offset: 2px;
 }
 .ex-manuscript {
+  --scroll-pad: clamp(18px, 2.4vw, 40px);
+  --scroll-stock: #eee3ca;
   max-height: 65cqh;
-  padding: clamp(18px, 2.4vw, 40px);
+  padding: var(--scroll-pad);
   color: #28251f;
   background: #eee3ca;
   box-shadow:
@@ -193,7 +206,9 @@
   object-fit: contain;
 }
 .ex-art-label {
-  padding: clamp(14px, 1.6vw, 23px);
+  --scroll-pad: clamp(14px, 1.6vw, 23px);
+  --scroll-stock: #ece4cf;
+  padding: var(--scroll-pad);
   max-height: 43cqh;
   background: #ece4cf;
   color: #28251f;
@@ -234,6 +249,11 @@
   color: var(--ivory);
   text-align: center;
 }
+.ex-screen .film-embed {
+  max-height: 46cqh;
+  margin-inline: auto;
+  width: min(100%, calc(46cqh * 16 / 9));
+}
 .ex-screen video {
   display: block;
   width: 100%;
@@ -242,6 +262,8 @@
   object-fit: contain;
 }
 .ex-program {
+  --scroll-pad: 8px;
+  --scroll-stock: #20191c;
   max-width: 100%;
   max-height: 19cqh;
   padding: 8px 16px;
@@ -283,6 +305,8 @@
   flex: none;
 }
 .ex-lyrics {
+  --scroll-pad: 0px;
+  --scroll-stock: #212623;
   padding: 4px 3px 0;
   max-height: 32cqh;
 }
@@ -309,8 +333,8 @@
     font-size: 12px;
   }
   .ex-manuscript {
+    --scroll-pad: clamp(14px, 4.2vw, 24px);
     max-height: 46cqh;
-    padding: clamp(14px, 4.2vw, 24px);
   }
   .ex-painting {
     width: min(72%, 420px);
@@ -323,14 +347,15 @@
     max-height: 40cqh;
   }
   .ex-art-label {
-    max-height: 21cqh;
+    max-height: 25cqh;
     width: 100%;
   }
   .ex-art-label .ex-credit h2 {
     font-size: 23px;
+    margin-block: 0.08em 0.12em;
   }
   .ex-art-label .ex-credit > p {
-    display: none;
+    font-size: 11px;
   }
   .ex-screening {
     width: 84%;
@@ -366,6 +391,7 @@
   .ex-manuscript,
   .ex-console,
   .ex-art-label {
+    --scroll-pad: 12px;
     max-height: 67cqh;
     padding: 12px;
   }
@@ -386,7 +412,7 @@
   .ex-painting img {
     max-height: 53cqh;
   }
-  .ex-entrance h1 {
+  .ex-entrance :is(h1, h2) {
     font-size: clamp(34px, 15cqh, 62px);
   }
 }
@@ -419,5 +445,290 @@
 @media (pointer: coarse) {
   .ex-still {
     min-height: 44px;
+  }
+}
+
+/* A room made for one work: its name above the title, and a wall text on why it looks
+   the way it does. */
+.ex-intro {
+  min-width: 0;
+}
+.ex-story {
+  max-width: 36ch;
+  margin-top: clamp(10px, 1.6cqh, 18px) !important;
+  padding: clamp(8px, 1.2cqh, 12px) clamp(10px, 1vw, 14px);
+  border-left: 2px solid #f3ead380;
+  background: #141a1fb8;
+  backdrop-filter: blur(3px);
+  font:
+    italic 400 clamp(13px, 1.05vw, 16px) / 1.5 Georgia,
+    serif;
+  color: var(--ivory);
+  text-wrap: pretty;
+}
+.ex-art-label .ex-story,
+.ex-program .ex-story {
+  max-width: none;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background: none;
+  backdrop-filter: none;
+  color: inherit;
+  font-size: clamp(12.5px, 0.95vw, 15px);
+}
+.ex-program .ex-story {
+  margin-top: 6px !important;
+  padding-top: 6px;
+}
+/* Pale walls take dark lettering. */
+.ex-bay:is([data-set="white-room"], [data-set="kitchen-table"]) .ex-intro .ex-credit {
+  color: #2c2721;
+  text-shadow: 0 1px 0 #ffffff80;
+}
+.ex-bay:is([data-set="white-room"], [data-set="kitchen-table"]) .ex-intro .ex-story {
+  color: #2c2721;
+  background: #fbf6ecd9;
+  border-left-color: #8a6a4a;
+}
+.ex-bay[data-set="white-room"] .ex-manuscript {
+  --scroll-stock: #fbfcfc;
+  background: #fbfcfc;
+  box-shadow:
+    inset 0 0 0 1px #ffffff,
+    0 2px 0 #c3cacc,
+    4px 8px 22px #58677033;
+}
+.ex-bay[data-set="kitchen-table"] .ex-manuscript {
+  --scroll-stock: #f6efdf;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 calc(1.53em - 1px), #b9c7d466 calc(1.53em - 1px) 1.53em) 0 clamp(18px, 2.4vw, 40px) / 100% calc(100% - 2 * clamp(18px, 2.4vw, 40px)) no-repeat,
+    #f6efdf;
+  background-attachment: local;
+  font-size: clamp(15px, 1.36vw, 21px);
+  box-shadow:
+    inset 0 0 0 1px #fffaf0,
+    0 2px 0 #c9b28f,
+    4px 9px 20px #4a2c1a40;
+}
+.ex-bay[data-set="records-room"] .ex-art-label {
+  --scroll-stock: #e3dac2;
+  background: #e3dac2;
+  box-shadow:
+    1px 2px 0 #8d8064,
+    3px 6px 10px #23201b55;
+}
+.ex-bay[data-set="chapel"] .ex-program {
+  --scroll-stock: #2c1e15;
+  background: #2c1e15ee;
+}
+.ex-bay[data-set="classroom"] .ex-program {
+  --scroll-stock: #24382f;
+  background: #24382fee;
+}
+.ex-stage[data-dragging] {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grabbing;
+}
+.ex-bay[data-set="open-sky"] .ex-intro .ex-credit {
+  text-shadow:
+    0 1px 2px #1a1426,
+    0 0 22px #1a1426d9;
+}
+.ex-bay[data-set] .ex-program {
+  max-height: 27cqh;
+}
+
+@container (max-width:740px) {
+  /* On a narrow stage the byline can fall across the furniture. Keep the
+     credit and its existing wall note together on one readable label. */
+  .ex-intro {
+    --label-stock: #20292a;
+    --label-ink: var(--ivory);
+    padding: 9px 12px;
+    color: var(--label-ink);
+    background: var(--label-stock);
+  }
+  .ex-bay:is([data-set="kitchen-table"], [data-set="white-room"]) .ex-intro {
+    --label-stock: #eee4cf;
+    --label-ink: #302921;
+  }
+  .ex-bay[data-set] .ex-intro .ex-credit,
+  .ex-intro .ex-credit {
+    color: var(--label-ink);
+    text-shadow: none;
+  }
+  .ex-bay[data-set] .ex-intro .ex-story,
+  .ex-intro .ex-story {
+    margin-top: 7px !important;
+    padding: 6px 0 0;
+    border: 0;
+    border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    color: var(--label-ink);
+    background: transparent;
+    backdrop-filter: none;
+  }
+  .ex-story {
+    font-size: 12.5px;
+  }
+  .ex-intro .ex-story > span {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* A text panel that holds more than it shows fades out at its foot. */
+.ex-scroll[data-more]::after {
+  content: "";
+  position: sticky;
+  bottom: calc(-1 * var(--scroll-pad, 0px));
+  display: block;
+  height: 2.6em;
+  margin-top: -2.6em;
+  margin-inline: calc(-1 * var(--scroll-pad, 0px));
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--scroll-stock, #000) 0%, transparent),
+    var(--scroll-stock, #000) 88%
+  );
+  pointer-events: none;
+}
+
+/* The partner a work came through, as a museum label's credit line. */
+.ex-partner {
+  display: inline-block;
+  margin-top: 0.45em;
+  font:
+    italic 400 clamp(12px, 0.95vw, 14px) / 1.35 Georgia,
+    serif;
+  color: inherit;
+  opacity: 0.82;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 0.2em;
+}
+.ex-partner:hover {
+  opacity: 1;
+  text-decoration-color: currentColor;
+}
+.ex-program .ex-partner {
+  margin-top: 0.15em;
+  font-size: clamp(11px, 0.9vw, 13px);
+}
+
+/* The kitchen's wallpaper is busy: the title hangs on a card, as on a phone. */
+@container (min-width:741px) {
+  .ex-bay[data-set="kitchen-table"] .ex-intro {
+    padding: clamp(14px, 1.6vw, 22px);
+    background: #f6efdfeb;
+    box-shadow:
+      1px 2px 0 #c9b28f,
+      4px 9px 20px #4a2c1a33;
+  }
+  .ex-bay[data-set="kitchen-table"] .ex-intro .ex-credit {
+    text-shadow: none;
+  }
+  .ex-bay[data-set="kitchen-table"] .ex-intro .ex-story {
+    max-width: none;
+    padding: 10px 0 0;
+    border-left: 0;
+    border-top: 1px solid #8a6a4a55;
+    background: none;
+    backdrop-filter: none;
+  }
+}
+
+/* The entrance names each issue on show, and each issue opens with a wall of its own. */
+@container (min-width:741px) and (min-height:351px) {
+  .ex-threshold h2 {
+    font-size: clamp(46px, 7.4vw, 118px);
+  }
+}
+.ex-issues {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: clamp(14px, 3cqh, 28px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ex-issues button {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 150px;
+  padding: 9px 16px 10px;
+  border: 1px solid #eadab05c;
+  background: #10211aa8;
+  color: #fff4d8;
+  text-shadow: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.ex-issues button:hover {
+  background: #274537;
+  border-color: #eadab0a8;
+}
+.ex-issues span {
+  font: 500 11px / 1.3 "Lato", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.ex-issues strong {
+  font: 500 clamp(20px, 1.9vw, 27px) / 1.15 var(--display);
+}
+.ex-issues small {
+  font: italic 400 13px / 1.3 Georgia, serif;
+  opacity: 0.8;
+}
+.ex-issue-works {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 0;
+  max-width: 46ch;
+  margin: clamp(10px, 2cqh, 18px) auto 0;
+  padding: 0;
+  list-style: none;
+  font: 400 clamp(13px, 1.05vw, 16px) / 1.4 Georgia, serif;
+}
+.ex-issue-works li:not(:last-child)::after {
+  content: "·";
+  margin-inline: 0.6em;
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-issues button {
+    transition: none;
+  }
+}
+@container (max-width:740px) {
+  .ex-entrance :is(h1, h2) {
+    font-size: clamp(42px, 13vw, 72px);
+  }
+  .ex-issues {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ex-issues button {
+    min-width: 0;
+    padding: 7px 14px 8px;
+  }
+  .ex-issue-works {
+    font-size: 13px;
+  }
+  /* Out of the way of the wall: Still mode waits in the corner by the floor. */
+  .ex-still {
+    top: auto;
+    bottom: 8px;
+    left: max(10px, env(safe-area-inset-left));
+    right: auto;
+    background: #202722c4;
+    font-size: 12px;
   }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useMediaQuery } from "../../lib/useIssueNav";
 import { SCENE_COUNT } from "./scenes";
 import { SceneClockContext } from "./sceneClock";
 
@@ -804,9 +804,9 @@ function BackdropLayer({
 
 // Full-viewport backdrop: crossfades between scenes and leans with the mouse. While `paused`
 // (a page is turning) a fade in progress holds still and no new scene is started.
-export default function DreamScape({ scene, paused = false }: { scene: number; paused?: boolean }) {
+export default function DreamScape({ scene, paused = false, instant = false }: { scene: number; paused?: boolean; instant?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   // A new scene fades in over the old one, which stays opaque until it is fully in; fading
   // both at once let the dark backdrop flash through. At most two scenes exist at a time:
   // a change asked for mid-crossfade (or mid-turn) waits, and only the latest one is started.
@@ -831,6 +831,7 @@ export default function DreamScape({ scene, paused = false }: { scene: number; p
       !window.matchMedia("(hover: hover) and (pointer: fine)").matches
     )
       return;
+    const backdrop = ref.current;
     let frame = 0;
     function move(event: PointerEvent) {
       cancelAnimationFrame(frame);
@@ -845,6 +846,8 @@ export default function DreamScape({ scene, paused = false }: { scene: number; p
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("pointermove", move);
+      backdrop?.style.removeProperty("--mx");
+      backdrop?.style.removeProperty("--my");
     };
   }, [reduced]);
   return (
@@ -856,7 +859,7 @@ export default function DreamScape({ scene, paused = false }: { scene: number; p
           scene={layer.scene}
           first={layer.key === 0}
           paused={paused}
-          reduced={reduced}
+          reduced={reduced || instant}
           onSettled={settle}
         />
       ))}

@@ -3,12 +3,11 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type MouseEvent,
   type PointerEvent,
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useReducedMotion } from "framer-motion";
+import { useMediaQuery } from "../../lib/useIssueNav";
 import type { Publication } from "../../data/publications";
 import {
   finishReturn,
@@ -16,25 +15,15 @@ import {
   startEnter,
   useEnterState,
 } from "../../lib/enterTransition";
-import { issueMark, issueName } from "../../lib/issueLabel";
-import { TableSignup } from "../EmailSignup";
+import { issueName } from "../../lib/issueLabel";
 import { readerPath } from "../../lib/publicPages";
 import { themeNames } from "../../lib/magazine";
-import { DreamScene } from "../surreal/DreamScape";
+// Printed stills from the reader’s Tide Door, Night Whale, and Clock Desert illustrations.
+import { coverArt } from "./coverArt";
+import clockDesert from "../../assets/table/clock-desert.webp";
 import IssueArtwork from "../magazine/IssueArtwork";
 import "./table.css";
-
-// How each copy was dropped on the table: a tilt and a nudge, stable per position
-// so the spread looks casual but never reshuffles between visits.
-const LIE = [
-  { r: -5.5, x: 0, y: 10 },
-  { r: 3.5, x: -6, y: -8 },
-  { r: -2, x: 4, y: 18 },
-  { r: 6, x: -4, y: 0 },
-  { r: -4, x: 6, y: -12 },
-  { r: 2.5, x: 0, y: 14 },
-  { r: -6.5, x: -6, y: 4 },
-];
+import "./issue-spread.css";
 
 function OpenRow({ label }: { label: string }) {
   return (
@@ -51,7 +40,7 @@ function OpenRow({ label }: { label: string }) {
 // Coming back from reading, or visiting again, finds them already there.
 let arrived = false;
 
-function Cover({ publication }: { publication: Publication }) {
+function Cover({ publication, featured }: { publication: Publication; featured: boolean }) {
   if (publication.theme === "museum")
     return (
       <>
@@ -69,11 +58,8 @@ function Cover({ publication }: { publication: Publication }) {
     );
   return (
     <>
-      {publication.coverSrc ? (
-        <img className="tc-art" src={publication.coverSrc} alt="" />
-      ) : (
-        <DreamScene scene={publication.issueNumber === "01" ? 1 : 0} className="tc-art" />
-      )}
+      <img className="tc-art" src={coverArt(publication)}
+        width={640} height={854} alt="" loading={featured ? "eager" : "lazy"} fetchPriority={featured ? "high" : "auto"} />
       <div className="tc-shade" />
       <div className="tc-mast">
         <span>The New Journal</span>
@@ -85,11 +71,14 @@ function Cover({ publication }: { publication: Publication }) {
   );
 }
 
+function prepareReader() {
+  void import("../../pages/PublicationViewer").catch(() => { /* Navigation retries the import. */ });
+}
+
 function TableCover({
   publication,
   index,
   lifted,
-  side,
   onLift,
   covers,
   arriving,
@@ -97,17 +86,15 @@ function TableCover({
   publication: Publication;
   index: number;
   lifted: boolean;
-  side: number;
   onLift: (id: string | null) => void;
   covers: Map<string, Element>;
   arriving: boolean;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const navigate = useNavigate();
   const theme = publication.theme ?? "surreal";
   const cover = useRef<HTMLDivElement>(null);
   const to = readerPath(publication, publication.pieces[0]);
-  const lie = LIE[index % LIE.length];
 
   // The table measures this cover when a reader comes back to it.
   useLayoutEffect(() => {
@@ -120,7 +107,7 @@ function TableCover({
   function click(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return;
-    if (reduced || !cover.current) return;
+    if (event.detail === 0 || reduced || !cover.current) return;
     event.preventDefault();
     startEnter(cover.current, theme);
     navigate(to);
@@ -129,34 +116,24 @@ function TableCover({
     <Link
       to={to}
       className={`tc tc-${theme} ${lifted ? "is-lifted" : ""} ${arriving ? "is-arriving" : ""}`}
-      style={
-        {
-          "--r": `${lie.r}deg`,
-          "--x": `${lie.x}px`,
-          "--y": `${lie.y}px`,
-          "--side": side,
-          "--i": index,
-          zIndex: lifted ? 50 : index + 1,
-        } as CSSProperties
-      }
+      style={{ zIndex: lifted ? 2 : 1 }}
       aria-label={`Open ${publication.caption}, ${issueName(publication)}, ${themeNames[theme]} edition`}
       onClick={click}
+      onFocus={prepareReader}
+      onPointerDown={prepareReader}
       onPointerEnter={(event: PointerEvent) => {
-        if (event.pointerType === "mouse") onLift(publication.id);
+        if (event.pointerType === "mouse") {
+          prepareReader();
+          onLift(publication.id);
+        }
       }}
       onPointerLeave={(event: PointerEvent) => {
         if (event.pointerType === "mouse") onLift(null);
       }}
-      onFocus={() => onLift(publication.id)}
-      onBlur={() => onLift(null)}
     >
       <div className="tc-copy" ref={cover}>
-        <Cover publication={publication} />
+        <Cover publication={publication} featured={index === 0} />
       </div>
-      <span className="tc-heading">
-        <span>{issueMark(publication)}</span>
-        <span>{publication.theme === "museum" ? "The gallery edition" : publication.caption}</span>
-      </span>
     </Link>
   );
 }
@@ -188,9 +165,10 @@ function Mug() {
 // Things that stand for what is inside the issues: writing, art, and songs.
 function Polaroid() {
   return (
-    <div className="table-polaroid" aria-hidden="true">
-      <DreamScene scene={2} className="table-polaroid-art" />
-    </div>
+    <Link to="/gallery/" className="table-polaroid" aria-label="Visit the gallery">
+      <img src={clockDesert} className="table-polaroid-art" width={360} height={360} alt="" />
+      <span>Gallery <i aria-hidden="true">↗</i></span>
+    </Link>
   );
 }
 
@@ -228,7 +206,7 @@ function Pencil() {
   );
 }
 
-export default function CoverTable({ publications }: { publications: Publication[] }) {
+export default function CoverTable({ publications, showEmpty }: { publications: Publication[]; showEmpty: boolean }) {
   const transition = useEnterState();
   const returning = transition?.kind === "return" ? transition.id : null;
 
@@ -261,7 +239,7 @@ export default function CoverTable({ publications }: { publications: Publication
     arrived = true;
   }, []);
 
-  const liftedAt = publications.findIndex((publication) => publication.id === lifted);
+  if (!publications.length && !showEmpty) return null;
   return (
     <section className="cover-table" aria-label="Issues">
       <div className="table-spread">
@@ -277,19 +255,14 @@ export default function CoverTable({ publications }: { publications: Publication
                 publication={publication}
                 index={index}
                 lifted={lifted === publication.id}
-                // Copies either side of the lifted one shuffle out of its way.
-                side={liftedAt < 0 || index === liftedAt ? 0 : index < liftedAt ? -1 : 1}
                 onLift={setLifted}
                 covers={covers}
-                arriving={arriving}
+                arriving={arriving && index === 0}
               />
             ))}
           </div>
-        ) : (
-          <p className="table-note">The first issue is on its way.</p>
-        )}
+        ) : <p className="table-note">The first issue is on its way.</p>}
       </div>
-      <TableSignup />
     </section>
   );
 }

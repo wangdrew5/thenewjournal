@@ -3,16 +3,18 @@ import type { Piece, Publication } from "../../data/publications";
 import { readerPath } from "../../lib/publicPages";
 import "./share.css";
 
-export default function ShareButton({ publication, piece, gallery = false }: { publication: Publication; piece?: Piece; gallery?: boolean }) {
+export default function ShareButton({ publication, piece, gallery = false, catalog = false }: { publication: Publication; piece?: Piece; gallery?: boolean; catalog?: boolean }) {
   const [copied, setCopied] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const headingId = useId();
   const label = piece?.title ?? publication.caption;
   const origin = typeof window === "undefined" ? "https://thenewjournal.org" : window.location.origin;
-  const url = new URL(import.meta.env.BASE_URL + readerPath(publication, piece).slice(1), origin);
+  // The work’s static page supplies its title and share image to link previews.
+  const path = readerPath(publication, piece);
+  const url = new URL(import.meta.env.BASE_URL + path.slice(1), origin);
 
-  if (gallery) url.searchParams.set("view", "gallery");
+  if (catalog || gallery) url.searchParams.set("view", catalog ? "catalog" : "gallery");
 
   useEffect(() => {
     if (!copied) return;

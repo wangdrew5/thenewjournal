@@ -6,6 +6,7 @@ export default function ReadingControls() {
   const prefs = useReadingPrefs();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   useEffect(() => {
     if (!open) return;
@@ -13,7 +14,10 @@ export default function ReadingControls() {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
     };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", key);
@@ -24,10 +28,13 @@ export default function ReadingControls() {
   }, [open]);
   const last = READ_SIZES.length - 1;
   return (
-    <div className="sr-read" ref={root}>
+    <div className="sr-read" ref={root} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
       <button
         type="button"
         className="contents-trigger micro-button sr-pill sr-read-trigger"
+        ref={trigger}
         aria-expanded={open}
         aria-controls={panelId}
         aria-label="Reading settings"

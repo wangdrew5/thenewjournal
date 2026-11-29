@@ -12,6 +12,7 @@ try {
   const { siteOrigin, publicPages, readerPath, medium } = await server.ssrLoadModule("/src/lib/publicPages.ts");
   const { TableSignup } = await server.ssrLoadModule("/src/components/EmailSignup.tsx");
   const { partners } = await server.ssrLoadModule("/src/data/partners.ts");
+  const { embeddedId } = await server.ssrLoadModule("/src/lib/film.ts");
   const { wallPreview } = await server.ssrLoadModule("/src/lib/wallPreview.ts");
   const pages = publicPages(publishedIssues);
   const template = await readFile("dist/index.html", "utf8");
@@ -22,7 +23,13 @@ try {
   function workBody(piece) {
     switch (piece.type) {
       case "art": return `<img src="${escape(piece.imageSrc)}" alt="${escape(piece.imageAlt ?? piece.title)}"><p>${escape(piece.pageText || piece.imageCaption)}</p>`;
-      case "film": return `<video controls preload="none" src="${escape(piece.videoSrc)}"></video><p>${escape(piece.logline)}</p>`;
+      case "film": {
+        const id = embeddedId(piece.videoSrc);
+        const player = id
+          ? `<a href="https://www.youtube.com/watch?v=${escape(id)}">Watch ${escape(piece.title)} on YouTube</a>`
+          : piece.videoSrc ? `<video aria-label="${escape(piece.title)}" controls preload="none" src="${escape(piece.videoSrc)}"></video>` : "";
+        return player + `<p>${escape(piece.logline)}</p>`;
+      }
       case "poem": return `<p>${escape(piece.lines.join("\n"))}</p>`;
       case "song": return `<audio controls preload="none" src="${escape(piece.audioSrc)}"></audio><p>${escape(piece.transcript.join("\n"))}</p>`;
     }
@@ -41,7 +48,9 @@ try {
     if (page.path === "/partners/") return list(partners, partner => `<a id="${escape(partner.id)}" href="${escape(partner.url)}">${escape(partner.name)}</a><p>${escape(partner.paragraphs[0])}</p>`);
     if (page.path === "/gallery/") return publishedIssues.map(catalogue).join("");
     if (page.path === "/") {
-      return list(publishedIssues, issue => link(readerPath(issue, issue.pieces[0]), issue.caption))
+      return publishedIssues.map(issue =>
+        `<section><h2>${link(readerPath(issue, issue.pieces[0]), issue.caption)}</h2>${catalogue(issue)}</section>`
+      ).join("")
         + renderToStaticMarkup(createElement(TableSignup, { native: true }));
     }
     return "";

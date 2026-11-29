@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 
 export default function About() {
   return (
-    <main className="mx-auto max-w-3xl px-6 pt-36 pb-24 sm:px-10">
+    <main id="journal-main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pt-36 pb-24 sm:px-10">
       <motion.div
         className="paper-sheet"
         initial={{ opacity: 0, y: 16 }}

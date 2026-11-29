@@ -76,17 +76,7 @@
 }
 
 /* ---------- The covers ---------- */
-.table-covers {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  /* copies overlap a little, as if dropped one on another */
-  gap: 34px 0;
-  padding-left: calc(var(--cw) * 0.12);
-}
 .tc {
-  --lift: 0;
   position: relative;
   flex: none;
   width: var(--cw);
@@ -94,14 +84,10 @@
   color: inherit;
   text-decoration: none;
   outline: none;
-  transform:
-    translate(calc(var(--x) + var(--side) * 26px), var(--y))
-    rotate(var(--r));
-  transition: transform 0.32s var(--ease-out);
+  transition: transform 260ms var(--ease-out);
 }
 .tc.is-lifted {
-  transform: translate(var(--x), calc(var(--y) - 22px)) rotate(0deg) scale(1.07);
-  transition-duration: 0.28s;
+  transition-duration: 210ms;
 }
 .tc-copy {
   position: relative;
@@ -116,32 +102,33 @@
     3px 3px 0 rgba(160, 150, 130, 0.8),
     10px 14px 18px rgba(60, 35, 15, 0.32),
     2px 4px 4px rgba(60, 35, 15, 0.28);
-  transition: box-shadow 0.3s var(--ease-out);
 }
-.tc.is-lifted .tc-copy {
-  box-shadow:
-    1px 1px 0 rgba(236, 228, 210, 0.9),
-    2px 2px 0 rgba(200, 190, 170, 0.9),
-    3px 3px 0 rgba(160, 150, 130, 0.8),
-    28px 44px 46px rgba(60, 35, 15, 0.36),
-    8px 14px 14px rgba(60, 35, 15, 0.22);
+.tc::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  box-shadow: 12px 22px 24px rgba(34, 19, 9, 0.27);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 210ms var(--ease-out);
 }
-/* Gloss that slides across as the copy tilts up to the lamp */
+.tc.is-lifted::before { opacity: 1; }
 .tc-copy::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.22), transparent 4%),
-    linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.14) 46%, transparent 60%);
-  background-size: 100% 100%, 260% 100%;
-  background-position: 0 0, 100% 0;
-  transition: background-position 0.8s var(--ease-out);
+  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.12) 49%, transparent 68%);
+  transform: translateX(-105%);
 }
-.tc.is-lifted .tc-copy::after {
-  background-position: 0 0, 0% 0;
+@media (prefers-reduced-motion: no-preference) {
+  .tc.is-lifted .tc-copy::after {
+    transform: translateX(105%);
+    transition: transform 460ms cubic-bezier(.25,.52,.3,1);
+  }
+  .table-covers .tc:active { translate: 0 2px; }
 }
 .tc:focus-visible .tc-copy {
   outline: 2px solid #c68d66;
@@ -293,15 +280,8 @@
     left: -10%;
     width: 140px;
   }
-  .table-covers {
-    gap: 22px 0;
-    padding-left: calc(var(--cw) * 0.06);
-  }
   .tc {
     margin-left: calc(var(--cw) * -0.06);
-  }
-  .tc {
-    --side: 0 !important;
   }
   .table-pencil {
     bottom: 30px;
@@ -311,6 +291,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tc,
+  .tc::before,
   .tc-copy,
   .tc-copy::after {
     transition: none;
@@ -548,35 +529,6 @@
   font: italic 500 clamp(11px, 1vw, 14px) "Cormorant Garamond", Georgia, serif;
   color: #5b5850;
 }
-.tc-heading {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 14px);
-  display: flex;
-  justify-content: center;
-  gap: 0.7em;
-  font: italic 500 clamp(15px, 1.4vw, 19px) "Cormorant Garamond", Georgia, serif;
-  color: #3b2410;
-  opacity: 0;
-  transition: opacity 0.25s;
-  pointer-events: none;
-}
-.tc-heading span:first-child {
-  font: 600 11px "Inter", sans-serif;
-  letter-spacing: 0.18em;
-  align-self: center;
-}
-.tc.is-lifted .tc-heading,
-.tc:focus-visible .tc-heading {
-  opacity: 1;
-}
-@media (hover: none) {
-  .tc-heading {
-    opacity: 1;
-  }
-}
-
 /* ---------- The editor's desk: a ruled sheet on the table ---------- */
 :root[data-scene="table"] .journal-desk {
   position: relative;
@@ -849,23 +801,11 @@ html:not([data-scene="table"]) .mode-toggle {
 }
 
 /* ---------- Polish ---------- */
-/* Text on a copy stays clear of the copy laid over its right edge */
-.cover-table {
-  --lap: 0.25;
-}
-.tc:not(:last-child) :is(.tc-mast, .tc-title, .tc-open, .tc-sub) {
-  right: calc(var(--cw) * var(--lap) + 6px);
-}
-@media (max-width: 640px) {
-  .cover-table {
-    --lap: 0.1;
-  }
-}
 /* The one orchestrated moment: copies are set down on the table in turn */
 @keyframes tc-arrive {
   from {
     opacity: 0;
-    transform: translateY(-80px) rotate(calc(var(--r) * -3)) scale(1.08);
+    transform: translateY(-8px) rotate(-1deg);
   }
 }
 @keyframes table-fade {
@@ -874,24 +814,17 @@ html:not([data-scene="table"]) .mode-toggle {
   }
 }
 .tc.is-arriving .tc-copy {
-  animation: tc-arrive 0.75s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
-  animation-delay: calc(var(--i) * 120ms + 120ms);
+  animation: tc-arrive 0.28s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
 }
-.table-spread > :not(.table-covers) {
-  animation: table-fade 0.9s 0.35s ease-out backwards;
+.table-spread > :is(.table-cassette, .table-mug, .table-pencil, .table-polaroid) {
+  animation: table-fade 0.24s ease-out backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .tc.is-arriving .tc-copy,
-  .table-spread > :not(.table-covers) {
+  .table-spread > :is(.table-cassette, .table-mug, .table-pencil, .table-polaroid) {
     animation: none;
   }
 }
-@media (max-width: 640px) {
-  .tc-heading {
-    display: none;
-  }
-}
-
 /* Props that hang over the screen edge are cropped, not scrolled to (and never widen a phone's page) */
 html,
 body {
@@ -917,42 +850,6 @@ body {
   }
   .table-spread {
     padding: 24px 4px 64px;
-  }
-  .table-covers {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 38px 22px;
-    padding: 0;
-  }
-  .table-covers .tc {
-    margin: 0;
-    transform: none;
-  }
-  .table-covers .tc:first-child {
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: min(78%, 300px);
-  }
-  .table-covers .tc-copy {
-    transform: rotate(calc(var(--r) * 0.4));
-  }
-  .table-covers .tc:active .tc-copy {
-    transform: rotate(0deg) scale(0.98);
-  }
-  .cover-table .tc :is(.tc-mast, .tc-title, .tc-open, .tc-sub) {
-    right: 14px;
-  }
-  .tc:first-child .tc-title {
-    font-size: clamp(30px, 8.5vw, 38px);
-    bottom: 48px;
-  }
-  .tc:first-child .tc-mast span:first-child {
-    font-size: 24px;
-  }
-  .tc:first-child .tc-open {
-    font-size: 11px;
-    letter-spacing: 0.08em;
   }
   .table-mug {
     top: -28px;
@@ -984,12 +881,7 @@ body {
   }
 }
 
-.home-contents {
-  width: min(100%, 38rem);
-  margin: clamp(24px, 5vw, 65px) auto 0;
-}
-.home-contents details { border-block-start: 1px solid currentColor; }
-.home-contents summary, .home-contents li a, .home-gallery-link {
+.home-gallery-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -997,14 +889,10 @@ body {
   padding: 12px 3px;
   min-height: 44px;
 }
-.home-contents summary { cursor: pointer; list-style: none; font: 500 25px/1.2 "Cormorant Garamond", Georgia, serif; }
-.home-contents summary::-webkit-details-marker { display: none; }
 .contents-fold { width: 9px; height: 9px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); margin-right: 5px; }
 details[open] .contents-fold { transform: rotate(225deg); }
-.home-contents li a { border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); font-size: 16px; }
-.home-contents li small { font-size: 12px; }
 .home-gallery-link { width: fit-content; font-size: 14px; }
-.home-contents a:hover { text-decoration: underline; text-underline-offset: .25em; }
+.home-gallery-link:hover { text-decoration: underline; text-underline-offset: .25em; }
 
 .journal-mission {
   position: relative;
@@ -1041,11 +929,9 @@ details[open] .contents-fold { transform: rotate(225deg); }
 }
 @media (max-width: 640px) {
   .journal-home .journal-masthead { margin-bottom: 10px; }
-  .table-covers .tc:first-child { width: min(72%, 265px); }
   .journal-mission { max-width: 36ch; }
 }
 @media (max-width: 640px) and (max-height: 700px) {
   .journal-home .journal-masthead h1 { margin-block: 8px 12px; }
-  .table-covers .tc:first-child { width: min(62%, 220px); }
   .table-spread { padding-top: 12px; }
 }

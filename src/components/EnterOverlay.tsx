@@ -1,24 +1,45 @@
 import { useLayoutEffect, useRef } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useLocation } from "react-router-dom";
 import {
-  finishReturn,
-  startReturn,
-  markGrown,
-  useEnterState,
+  finishTransition, startReturn, markGrown, useEnterState, type Rect,
 } from "../lib/enterTransition";
+import { useMediaQuery } from "../lib/useIssueNav";
+import { coverArt } from "./table/coverArt";
 import { useJournal } from "../lib/useJournal";
 
-const EASE = [0.76, 0, 0.24, 1] as const;
+const EASE = [0.32, 0.02, 0.18, 1] as const;
+const FULL = "inset(0% 0% 0% 0%)";
+
+function coverMask(rect: Rect) {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  return `inset(${100 * rect.top / h}% ${100 * (1 - (rect.left + rect.width) / w)}% ${100 * (1 - (rect.top + rect.height) / h)}% ${100 * rect.left / w}%)`;
+}
+
+function CoverArt({ rect, entering }: { rect: Rect; entering: boolean }) {
+  const scale = Math.max(window.innerWidth / rect.width, window.innerHeight / rect.height);
+  const onTable = { x: 0, y: 0, scale: 1, opacity: 1 };
+  const fullSize = {
+    x: (window.innerWidth - rect.width) / 2 - rect.left,
+    y: (window.innerHeight - rect.height) / 2 - rect.top,
+    scale,
+    opacity: 0.78,
+  };
+  return (
+    <motion.img src={rect.art} alt="" className="enter-cover-art"
+      style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
+      initial={entering ? onTable : fullSize} animate={entering ? fullSize : onTable}
+      transition={{ duration: 0.28, ease: EASE }}
+    />
+  );
+}
 
 export default function EnterOverlay() {
   const { pathname } = useLocation();
   const { publications } = useJournal();
-  const reduced = useReducedMotion();
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const current = useEnterState();
-
-  // Leaving an issue for the home page (by link or the back button) covers the
-  // reader in its palette while it fades, then the shelf shrinks it onto the book.
   const previous = useRef(pathname);
   useLayoutEffect(() => {
     const from = previous.current;
@@ -26,51 +47,39 @@ export default function EnterOverlay() {
     if (reduced || pathname !== "/" || !from.startsWith("/publication/")) return;
     const id = decodeURIComponent(from.split("/")[2] ?? "");
     const publication = publications.find((p) => p.id === id);
-    if (publication) startReturn(id, publication.theme ?? "surreal");
+    if (publication && publication.theme !== "museum")
+      startReturn(id, publication.theme ?? "surreal", coverArt(publication));
   }, [pathname, publications, reduced]);
+  useLayoutEffect(() => {
+    if (reduced && current) finishTransition(current.sequence);
+  }, [reduced, current]);
 
-  const full = {
-    top: 0,
-    left: 0,
-    width: window.innerWidth,
-    height: window.innerHeight,
-  };
+  // The mask opens like the edge of the print. The image scales uniformly behind it.
+  if (reduced) return null;
+  const entering = current?.kind === "enter";
+  const rect = entering ? current.rect : current?.target;
+  const mask = rect ? coverMask(rect) : FULL;
   return (
     <AnimatePresence>
-      {current?.kind === "enter" && (
+      {current && (
         <motion.div
-          key="enter-overlay"
+          key={current.sequence}
           className={`enter-overlay enter-${current.theme}`}
           aria-hidden="true"
-          initial={{ ...current.rect, opacity: 1, borderRadius: 4 }}
-          animate={{ ...full, borderRadius: 0 }}
-          exit={{ opacity: 0, transition: { duration: 0.28 } }}
-          transition={{ duration: 0.4, ease: EASE }}
-          onAnimationComplete={markGrown}
-        >
-          <span className="enter-overlay-mark">The New Journal</span>
-        </motion.div>
-      )}
-      {current?.kind === "return" && (
-        <motion.div
-          key="return-overlay"
-          className={`enter-overlay enter-${current.theme}`}
-          aria-hidden="true"
-          initial={{ ...full, opacity: 0, borderRadius: 0 }}
-          animate={
-            current.target
-              ? { ...current.target, opacity: 1, borderRadius: 4 }
-              : { ...full, opacity: 1, borderRadius: 0 }
-          }
-          exit={{ opacity: 0, transition: { duration: 0.25 } }}
-          transition={{
-            duration: current.target ? 0.45 : 0.15,
-            ease: current.target ? EASE : "easeOut",
-          }}
+          initial={{ clipPath: entering ? mask : FULL, opacity: 0 }}
+          animate={{ clipPath: entering ? FULL : mask, opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.12 } }}
+          transition={{ clipPath: { duration: 0.28, ease: EASE }, opacity: { duration: 0.08 } }}
           onAnimationComplete={() => {
-            if (current.target) finishReturn();
+            if (entering) markGrown(current.sequence);
+            else if (rect) finishTransition(current.sequence);
           }}
-        />
+        >
+          {current.kind === "return" && !rect && (
+            <img src={current.art} alt="" className="enter-cover-full" />
+          )}
+          {rect?.art && <CoverArt rect={rect} entering={entering} />}
+        </motion.div>
       )}
     </AnimatePresence>
   );

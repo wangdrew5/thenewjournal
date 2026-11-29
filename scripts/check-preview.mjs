@@ -224,6 +224,46 @@ try {
       },
     ],
   };
+  // Adjacent walls share a corner at every supported aspect ratio. A wall
+  // fills the resting view, and both faces are visible halfway through a step.
+  {
+    const { hallView } = await server.ssrLoadModule("/src/components/gallery/hallCamera.ts");
+    for (const width of [320, 390, 740, 1280, 2400]) {
+      const { wallAngle, visibleRange, perspective } = hallView(width, 720);
+      const x = Math.tan(wallAngle / 2); // right corner, one unit in front of the eye
+      assert.ok(x > width / (2 * perspective));
+      assert.ok(visibleRange > 0.5 && visibleRange < 1);
+      const rotatedX = -x * Math.cos(wallAngle) + Math.sin(wallAngle);
+      const rotatedZ = -x * Math.sin(wallAngle) - Math.cos(wallAngle);
+      assert.ok(Math.abs(rotatedX - x) < 1e-10 && Math.abs(rotatedZ + 1) < 1e-10);
+    }
+    assert.ok(hallView(390, 720).wallAngle < hallView(1280, 720).wallAngle);
+  }
+  // A background tab can miss the end of a queued turn by many seconds.
+  {
+    const { createStageMotion, HURRIED_TURN_SECONDS } = await server.ssrLoadModule("/src/components/gallery/stageMotion.ts");
+    let frame;
+    const motion = createStageMotion();
+    globalThis.requestAnimationFrame = callback => { frame = callback; return 1; };
+    globalThis.cancelAnimationFrame = () => { frame = undefined; };
+    try {
+      let arrivals = 0;
+      motion.move(1, false, () => {}, () => { arrivals++; }, HURRIED_TURN_SECONDS, true);
+      const now = performance.now();
+      frame(now + 80);
+      frame(now + 60000);
+      assert.equal(arrivals, 1);
+      const frameTravel = 1 / (30 * HURRIED_TURN_SECONDS);
+      assert.ok(Math.abs(motion.position - 1) <= frameTravel + Number.EPSILON, "resume within one frame of the intended gallery room");
+      frame(now + 61000);
+      assert.equal(motion.position, 1);
+    } finally {
+      motion.stop();
+      delete globalThis.requestAnimationFrame;
+      delete globalThis.cancelAnimationFrame;
+    }
+  }
+
   const { magazinePages, pageFromQuery } = await server.ssrLoadModule("/src/lib/magazine.ts");
   const { readingPosition } = await server.ssrLoadModule("/src/lib/readingPosition.ts");
   const comedyPublication = m.previewPublication(comedy);
@@ -244,6 +284,11 @@ try {
   assert.equal(pageFromQuery(pages, pages[1].piece.id), 1, "Legacy piece links still resolve");
   const galleryPosition = JSON.stringify({ ...JSON.parse(position), gallery: true });
   assert.equal(readingPosition(galleryPosition, [comedyPublication]).to, poemPath + "?view=gallery");
+  const catalogPosition = JSON.stringify({ ...JSON.parse(position), gallery: "catalog" });
+  const catalogURL = new URL(readingPosition(catalogPosition, [comedyPublication]).to, "https://example.org");
+  assert.equal(catalogURL.pathname, "/gallery/", "Resuming the full gallery keeps its cross-issue collection");
+  assert.equal(catalogURL.searchParams.get("issue"), comedyPublication.id);
+  assert.equal(catalogURL.searchParams.get("work"), "peer-review-of-a-chair");
   const sameTitle = { ...pages[1].piece, id: "preview-other" };
   const twins = { ...comedyPublication, pieces: [pages[1].piece, sameTitle] };
   assert.notEqual(readerPath(twins, twins.pieces[0]), readerPath(twins, sameTitle));
@@ -562,6 +607,12 @@ try {
   journal.publications = [onPages];
   const homeWithIssue = render("/", Home, "/");
   assert.ok(homeWithIssue.includes("Spring Issue") && !homeWithIssue.includes("The first issue is on its way."));
+
+  for (const piece of onPages.pieces)
+    assert.ok(homeWithIssue.includes(readerPath(onPages, piece)), "Every work has a direct contents link");
+  journal.publications = [{ ...onPages, theme: "museum" }];
+  assert.ok(!render("/", Home, "/").includes("The first issue is on its way."), "A gallery edition counts as a published issue");
+  journal.publications = [onPages];
 
   // Editor: publishing controls instead of the sample issue.
   const publishEditor = render("/preview", Preview, "/preview");

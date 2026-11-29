@@ -7,7 +7,7 @@ import "./navbar.css";
 const INSTAGRAM_URL = "https://www.instagram.com/thenewjournalwa/";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `nav-link flex min-h-11 items-center rounded-full px-2 py-1 text-base font-medium tracking-wide transition-all duration-300 ${
+  `nav-link flex min-h-11 items-center rounded-full px-2 py-1 text-base font-medium tracking-wide transition-colors duration-150 ${
     isActive
       ? "is-active text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.9)]"
       : "text-white/80 hover:text-white hover:drop-shadow-[0_0_10px_rgba(255,255,255,0.9)]"
@@ -93,13 +93,14 @@ export default function NavBar() {
       ref={header}
       className={`site-header fixed inset-x-0 top-0 z-50 ${scrolled ? "is-scrolled" : ""}`}
     >
+      <a className="journal-skip" href="#journal-main">Skip to content</a>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-7 sm:px-10">
         <NavLink to="/" end aria-label="The New Journal home" className={navLinkClass} onClick={() => setMenuOpen(false)}>
           tnj
         </NavLink>
 
         <div className="site-nav-actions flex items-center gap-3 sm:gap-7">
-          <NavLink to="/gallery" className={navLinkClass} onClick={() => setMenuOpen(false)}>
+          <NavLink to="/gallery/" className={navLinkClass} onClick={() => setMenuOpen(false)}>
             Gallery
           </NavLink>
           <div id={menuId} className={`site-nav-links ${menuOpen ? "is-open" : ""}`}>

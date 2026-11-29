@@ -20,6 +20,11 @@ export function readerPath(publication: Publication, piece?: Piece) {
   return piece ? cover + workSlug(publication, piece) + "/" : cover;
 }
 
+export function galleryPath(publication: Publication, piece: Piece) {
+  const query = new URLSearchParams({ issue: publication.id, work: workSlug(publication, piece) });
+  return "/gallery/?" + query.toString();
+}
+
 export interface PublicPage {
   path: string;
   heading: string;

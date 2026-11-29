@@ -1,14 +1,17 @@
 import { Link } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useMediaQuery } from "../lib/useIssueNav";
 import { useJournal } from "../lib/useJournal";
 import CoverTable from "../components/table/CoverTable";
 import { matchesPublished } from "../data/publishedIssues";
 import { PREVIEW_ID } from "../lib/preview";
-import { medium, mission, readerPath } from "../lib/publicPages";
+import { mission } from "../lib/publicPages";
+import { TableSignup } from "../components/EmailSignup";
+import IssueIndex from "../components/table/IssueIndex";
 import ContinueReading from "../components/ContinueReading";
 
 export default function Home() {
-  const reduced = useReducedMotion();
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const journal = useJournal();
   // In development the local draft has its own tile, unless it is exactly what is published.
   const publications = journal.publications.filter(
@@ -17,31 +20,34 @@ export default function Home() {
   // Gallery-edition issues live in the Gallery, as individual works; the table holds magazines.
   const magazines = publications.filter((p) => p.theme !== "museum");
   return (
-    <main className="home-page journal-home mx-auto max-w-6xl px-6 pb-24 sm:px-10">
+    <main id="journal-main" tabIndex={-1} className="home-page journal-home mx-auto max-w-6xl px-6 pb-24 sm:px-10">
       <motion.header
         className="journal-masthead"
         initial={{ opacity: reduced ? 1 : 0, y: reduced ? 0 : 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduced ? 0 : 0.4 }}
       >
-        <h1>The <i>New</i> Journal<span aria-hidden="true">.</span></h1>
-        <p className="journal-mission">{mission}</p>
+        <div className="masthead-type">
+          <h1>The <i>New</i> Journal<span aria-hidden="true">.</span></h1>
+          <p className="journal-mission">{mission}</p>
+        </div>
+        <ContinueReading publications={publications} />
       </motion.header>
-      <ContinueReading publications={publications} />
-      <CoverTable publications={magazines} />
+      <CoverTable publications={magazines} showEmpty={publications.length === 0} />
       {publications.length > 0 && (
-        <section className="home-contents" aria-label="Issue contents">
+        <nav className="home-issue-index" aria-label="Issue contents">
           {publications.map(publication => (
             <details key={publication.id}>
-              <summary>Inside {publication.caption}<span aria-hidden="true" className="contents-fold" /></summary>
-              <ol>{publication.pieces.map(piece => (
-                <li key={piece.id}><Link to={readerPath(publication, piece)}><span>{piece.title}</span><small>{medium[piece.type]}</small></Link></li>
-              ))}</ol>
+              <summary>Inside {publication.caption}<span className="contents-fold" aria-hidden="true" /></summary>
+              <IssueIndex publication={publication} />
             </details>
           ))}
-          <Link className="home-gallery-link" to="/gallery/">Visit the gallery <span aria-hidden="true">→</span></Link>
-        </section>
+        </nav>
       )}
+      <div className="journal-colophon">
+        <Link className="home-gallery-link" to="/gallery/">Visit the gallery <span aria-hidden="true">→</span></Link>
+        <TableSignup />
+      </div>
       {import.meta.env.DEV && <motion.section className="journal-desk" aria-labelledby="try-heading" initial={{ opacity: reduced ? 1 : 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}>
         <div className="desk-paper" aria-hidden="true"><span>The New Journal / Your issue</span><i>It starts<br />with a page.</i><div className="desk-lines"><b /><b /><b /><b /></div><span>01</span></div>
         <div className="desk-copy">

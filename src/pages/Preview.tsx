@@ -328,7 +328,7 @@ export default function Preview() {
     setNotice(`Added “${file.name}”. It is saved with the project when you publish.`);
   }
   return (
-    <main className="preview-page mx-auto max-w-6xl px-6 pb-24 sm:px-10">
+    <main id="journal-main" tabIndex={-1} className="preview-page mx-auto max-w-6xl px-6 pb-24 sm:px-10">
       <Link to="/" className="back-link">
         ← All issues
       </Link>
@@ -661,7 +661,7 @@ export default function Preview() {
                   <input
                     type="url"
                     maxLength={2000}
-                    placeholder="https://…/your-film.mp4"
+                    placeholder="https://youtu.be/… or https://…/your-film.mp4"
                     value={piece.video}
                     aria-invalid={
                       !!piece.video.trim() && !videoUrl(piece.video)
@@ -669,13 +669,13 @@ export default function Preview() {
                     onChange={(e) => update({ video: e.target.value })}
                   />
                   <span className="preview-help">
-                    Paste an HTTPS link directly to an MP4 or WebM video.
-                    YouTube and Vimeo page links cannot play here.
+                    Paste a YouTube link, or an HTTPS link directly to an MP4
+                    or WebM video. Vimeo page links cannot play here.
                   </span>
                   {piece.video.trim() && !videoUrl(piece.video) && (
                     <span className="preview-error">
-                      Use a direct HTTPS video file link, rather than a YouTube
-                      or Vimeo page.
+                      Use a YouTube video link or a direct HTTPS video file
+                      link.
                     </span>
                   )}
                 </label>

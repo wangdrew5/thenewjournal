@@ -1,4 +1,5 @@
 import {
+  type PointerEvent,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -6,7 +7,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { createStageMotion } from "./stageMotion";
+import {
+  createStageMotion,
+  HURRIED_TURN_SECONDS,
+  TURN_SECONDS,
+} from "./stageMotion";
+import { hallView } from "./hallCamera";
 import type { Exhibit, Room } from "./exhibits";
 import type { Piece } from "../../data/publications";
 import { verseLine, songCredit } from "../../lib/verse";
@@ -14,6 +20,11 @@ import { useCurrentSong } from "../../lib/useSongAudio";
 import { wallPreview } from "../../lib/wallPreview";
 import { CONTROLS } from "../../lib/useIssueNav";
 import SongPlayer from "../pieces/SongPlayer";
+import FilmEmbed from "../pieces/FilmEmbed";
+import { embeddedId } from "../../lib/film";
+import { issueName } from "../../lib/issueLabel";
+import { partnerById } from "../../data/partners";
+import { Link } from "react-router-dom";
 import "./exhibits.css";
 
 const rooms: Record<Room, string> = {
@@ -22,6 +33,12 @@ const rooms: Record<Room, string> = {
   art: "Art gallery",
   film: "Screening room",
   song: "Listening room",
+};
+const mediums: Record<Piece["type"], string> = {
+  poem: "writing",
+  art: "art",
+  film: "film",
+  song: "song",
 };
 const wrap = (n: number, length: number) => ((n % length) + length) % length;
 const motionQuery = "(prefers-reduced-motion: reduce)";
@@ -55,6 +72,8 @@ function Film({
   useEffect(() => {
     if (!live) video.current?.pause();
   }, [live]);
+  if (embeddedId(piece.videoSrc))
+    return <FilmEmbed src={piece.videoSrc!} title={piece.title} live={live} />;
   return piece.videoSrc ? (
     <video
       ref={video}
@@ -73,12 +92,41 @@ function Installation({
   stop,
   live,
   onEnter,
+  onJump,
 }: {
   stop: Exhibit;
   live: boolean;
   onEnter: () => void;
+  onJump?: (index: number) => void;
 }) {
   const { publication, piece } = stop;
+  if (!piece && stop.threshold) {
+    const kinds = [...new Set(publication.pieces.map((p) => mediums[p.type]))];
+    const count = publication.pieces.length;
+    return (
+      <div className="ex-entrance ex-threshold">
+        {publication.coverSrc && (
+          <img className="ex-cover" src={publication.coverSrc} alt={publication.coverAlt ?? ""} />
+        )}
+        <p>{issueName(publication)}</p>
+        <h2>{publication.caption}</h2>
+        <p>
+          {count} {count === 1 ? "work" : "works"}:{" "}
+          {new Intl.ListFormat("en", { type: "conjunction" }).format(kinds)}
+        </p>
+        {count <= 6 && (
+          <ol className="ex-issue-works">
+            {publication.pieces.map((p) => (
+              <li key={p.id}>{p.title}</li>
+            ))}
+          </ol>
+        )}
+        <button className="ex-enter" onClick={onEnter}>
+          Enter {issueName(publication)} <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    );
+  }
   if (!piece)
     return (
       <div className="ex-entrance">
@@ -100,26 +148,55 @@ function Installation({
           {publication.id === "comedy-example" &&
             " · A fictional comedy example"}
         </p>
+        {stop.issues && onJump && (
+          <ul className="ex-issues" aria-label="Issues in the exhibition">
+            {stop.issues.map((issue) => (
+              <li key={issue.publication.id}>
+                <button type="button" onClick={() => onJump(issue.at)}>
+                  <span>{issueName(issue.publication)}</span>
+                  <strong>{issue.publication.caption}</strong>
+                  <small>
+                    {issue.works} {issue.works === 1 ? "work" : "works"}
+                  </small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <button className="ex-enter" onClick={onEnter}>
           Begin the exhibition <span aria-hidden="true">→</span>
         </button>
       </div>
     );
+  const story = stop.set && (
+    <p className="ex-story">
+      <span>{stop.set.story}</span>
+    </p>
+  );
+  const partner = partnerById(piece.partner);
   const title = (
     <header className="ex-credit">
-      <p>{rooms[piece.type]}</p>
+      <p>{stop.set?.room ?? rooms[piece.type]}</p>
       <h2>{piece.title}</h2>
       <span>
         {piece.type === "song"
           ? "Produced by " + songCredit(piece.author)
           : piece.author}
       </span>
+      {partner && (
+        <Link className="ex-partner" to={`/partners#${partner.id}`}>
+          With {partner.name}
+        </Link>
+      )}
     </header>
   );
   if (piece.type === "poem")
     return (
       <article className="ex-writing">
-        {title}
+        <div className="ex-intro">
+          {title}
+          {story}
+        </div>
         <div
           className="ex-manuscript ex-scroll"
           role="region"
@@ -160,6 +237,7 @@ function Installation({
             piece.editorNote !== piece.imageCaption && (
               <p>{piece.editorNote}</p>
             )}
+          {story}
         </div>
       </article>
     );
@@ -172,12 +250,16 @@ function Installation({
         <div className="ex-program ex-scroll">
           {title}
           {piece.logline && <p>{piece.logline}</p>}
+          {story}
         </div>
       </article>
     );
   return (
     <article className="ex-listening">
-      {title}
+      <div className="ex-intro">
+        {title}
+        {story}
+      </div>
       <div className="ex-console">
         <SongPlayer song={piece} live={live} tone="dark" />
         {piece.transcript.length ? (
@@ -202,16 +284,21 @@ type Theatre = ReturnType<typeof import("./exhibitionModel").createTheatre>;
 export default function ExhibitStage({
   stops,
   index,
+  turnPage,
   onStep,
+  onJump,
 }: {
   stops: Exhibit[];
   index: number;
+  turnPage: boolean;
   onStep: (direction: -1 | 1) => void;
+  onJump?: (index: number) => void;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const theatre = useRef<Theatre | null>(null);
   const axis = useRef<HTMLDivElement>(null);
+  const view = useRef(hallView(1, 1));
   const prefersStill = useSyncExternalStore(
     subscribeMotion,
     devicePrefersStill,
@@ -226,21 +313,26 @@ export default function ExhibitStage({
   });
   const still = prefersStill || manualStill;
   const [ready, setReady] = useState(false);
-  const animate = ready && !still;
+  const animate = !still;
   const [location, setLocation] = useState({
     index,
     from: index,
   });
   const paint = useCallback((position: number) => {
-    if (axis.current)
+    if (axis.current) {
       for (const child of axis.current.children) {
         const panel = child as HTMLElement;
-        const d = Math.abs(position - Number(panel.dataset.position));
-        // Only one work is legible at a time. Type stays square to the visitor.
-        const t = Math.max(0, Math.min(1, (0.53 - d) / 0.37));
-        panel.style.opacity = String(t * t * (3 - 2 * t));
-        panel.style.visibility = t === 0 ? "hidden" : "visible";
+        const offset = Number(panel.dataset.position) - position;
+        const { perspective, wallAngle, visibleRange } = view.current;
+        const visible = Math.abs(offset) < visibleRange;
+        panel.style.visibility = visible ? "visible" : "hidden";
+        // The wall centre sits one CSS focal length from the eye. Rotate its
+        // reading surface about that same eye, exactly as the WebGL camera does.
+        panel.style.transform = visible && offset !== 0
+          ? `perspective(${perspective}px) translateZ(${perspective}px) rotateY(${-offset * wallAngle}rad) translateZ(${-perspective}px)`
+          : "";
       }
+    }
     theatre.current?.draw(position);
   }, []);
   const [motion] = useState(createStageMotion);
@@ -256,51 +348,64 @@ export default function ExhibitStage({
   }, []);
   // Keep the visible pair until a handoff settles. Reversals can reuse it immediately.
   const turning = location.index !== location.from;
-  if (
+  if ((!turnPage || !animate) && (turning || index !== location.index)) {
+    setLocation({ index, from: index });
+  } else if (
     index !== location.index &&
-    (!animate || !turning || index === location.from)
+    (!turning || index === location.from)
   ) {
-    setLocation({
-      index,
-      // A Contents jump opens the chosen set directly. Its neighbors must be
-      // the actual previous and next works as soon as a visitor starts dragging.
-      from:
-        animate && Math.abs(index - location.index) === 1
-          ? location.index
-          : index,
-    });
-  } else if (!animate && turning) {
-    setLocation({ ...location, from: location.index });
+    const gap = index - location.index;
+    // Reverse or take an adjacent step in one turn. Once several taps have
+    // overtaken the camera, show the chosen work as soon as this turn lands.
+    setLocation({ index, from: Math.abs(gap) === 1 ? location.index : index });
   }
-  const slots = [-1, 0, 1, 2].map((offset) => {
+  const slots = [-2, -1, 0, 1, 2].map((offset) => {
     const target = location.index + offset;
     const stop = stops[target];
     return {
       stop,
       position: target,
-      slot: wrap(target, 4),
+      slot: wrap(target, 5),
     };
   });
-  const layout = slots.map((s) => ({
+  const layout = slots.filter((s) => s.stop).map((s) => ({
+    position: s.position,
     slot: s.slot,
     room: s.stop?.piece?.type ?? ("entrance" as Room),
     variant: s.stop?.variant ?? 0,
+    set: s.stop?.set?.set,
   }));
   const layoutRef = useRef(layout);
   useLayoutEffect(() => {
     layoutRef.current = layout;
   });
-  const layoutKey = layout.map((s) => s.slot + s.room + s.variant).join("-");
+  const layoutKey = layout
+    .map((s) => s.position + s.room + s.variant + (s.set ?? ""))
+    .join("-");
   useCurrentSong(stops[index]?.piece);
+  // More steps are waiting: turn a little quicker, and straight on if they go the same way.
+  const hurry = index !== location.index;
+  const onward =
+    hurry &&
+    Math.sign(index - location.index) === Math.sign(location.index - location.from);
   useLayoutEffect(() => {
     theatre.current?.rooms(layoutRef.current);
     if (!animate || location.from === location.index) {
       motion.snap(location.index, paint);
     } else {
       paint(motion.position);
-      motion.move(location.index, false, paint, arrive);
+      motion.move(
+        location.index,
+        false,
+        paint,
+        arrive,
+        hurry ? HURRIED_TURN_SECONDS : TURN_SECONDS,
+        onward,
+      );
     }
   }, [
+    hurry,
+    onward,
     location.from,
     location.index,
     layoutKey,
@@ -310,6 +415,70 @@ export default function ExhibitStage({
     arrive,
   ]);
   useEffect(() => () => motion.stop(), [motion]);
+  // Mark text panels that hold more than they show, so a fade at their foot says so.
+  useEffect(() => {
+    const root = axis.current;
+    if (!root) return;
+    const mark = (el: Element) => {
+      const panel = el as HTMLElement;
+      panel.toggleAttribute(
+        "data-more",
+        panel.scrollHeight - panel.scrollTop - panel.clientHeight > 4,
+      );
+    };
+    const panels = () => root.querySelectorAll(".ex-scroll");
+    const markAll = () => panels().forEach(mark);
+    const onScroll = (e: Event) => {
+      const target = e.target as Element;
+      if (target.classList?.contains("ex-scroll")) mark(target);
+    };
+    root.addEventListener("scroll", onScroll, true);
+    const ro = new ResizeObserver(markAll);
+    panels().forEach((panel) => ro.observe(panel));
+    markAll();
+    return () => {
+      root.removeEventListener("scroll", onScroll, true);
+      ro.disconnect();
+    };
+  }, [location.index, layoutKey]);
+  // Things in the room give to the cursor, unless the visitor asked for stillness.
+  useEffect(() => {
+    theatre.current?.setTouch(ready && animate);
+  }, [ready, animate]);
+  const brush = useRef<{ x: number; y: number; t: number } | null>(null);
+  /** The cursor is over the room itself, not over a work, its label or a control. */
+  function overRoom(target: EventTarget | null) {
+    const el = target as Element | null;
+    return (
+      !!el &&
+      (el === stage.current ||
+        el.classList.contains("ex-bay") ||
+        !!el.parentElement?.classList.contains("ex-bay"))
+    );
+  }
+  function feel(e: PointerEvent<HTMLDivElement>, poke = false) {
+    const t = theatre.current;
+    if (!t || !animate || swipe.current?.moving) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      y = 1 - ((e.clientY - rect.top) / rect.height) * 2;
+    if (!overRoom(e.target)) {
+      brush.current = null;
+      t.leave();
+      return;
+    }
+    if (poke) {
+      t.poke(x, y);
+      return;
+    }
+    const last = brush.current,
+      now = e.timeStamp;
+    brush.current = { x: e.clientX, y: e.clientY, t: now };
+    const dt = last ? (now - last.t) / 1000 : 0;
+    // Sideways speed in stage widths a second.
+    const speed = dt > 0 && dt < 0.25 ? (e.clientX - last!.x) / rect.width / dt : 0;
+    t.hover(x, y, speed);
+  }
   useEffect(() => {
     const el = stage.current!,
       surface = canvas.current!;
@@ -318,6 +487,9 @@ export default function ExhibitStage({
       const w = el.clientWidth,
         h = el.clientHeight;
       if (!w || !h) return;
+      view.current = hallView(w, h);
+      const { perspective, wallAngle } = view.current;
+      el.style.setProperty("--wall-width", `${2 * perspective * Math.tan(wallAngle / 2)}px`);
       theatre.current?.resize(w, h);
       theatre.current?.rooms(layoutRef.current);
       paint(motion.position);
@@ -366,9 +538,13 @@ export default function ExhibitStage({
       arrive();
     } else motion.move(location.index, false, paint, arrive);
   }
+  function endDrag() {
+    if (stage.current) delete stage.current.dataset.dragging;
+  }
   function cancelDrag() {
     const d = swipe.current;
     swipe.current = null;
+    endDrag();
     if (d?.moving) settle();
   }
   return (
@@ -382,6 +558,7 @@ export default function ExhibitStage({
           cancelDrag();
           return;
         }
+        if (e.pointerType === "touch") feel(e, true);
         if (
           e.button !== 0 ||
           (e.target as Element).closest(CONTROLS + ", label") ||
@@ -398,6 +575,7 @@ export default function ExhibitStage({
         };
       }}
       onPointerMove={(e) => {
+        if (e.pointerType !== "touch") feel(e);
         const d = swipe.current;
         if (!d || e.pointerId !== d.id) return;
         const dx = e.clientX - d.x,
@@ -409,6 +587,9 @@ export default function ExhibitStage({
         if (!d.moving && Math.abs(dx) > 7) {
           d.start = motion.position;
           d.moving = true;
+          // A drag turns the hall; it should never also select the labels' text.
+          window.getSelection()?.removeAllRanges();
+          e.currentTarget.dataset.dragging = "";
           e.currentTarget.setPointerCapture(e.pointerId);
         }
         if (!d.moving) return;
@@ -428,6 +609,7 @@ export default function ExhibitStage({
         const d = swipe.current;
         if (!d || e.pointerId !== d.id) return;
         swipe.current = null;
+        endDrag();
         if (!d.moving) return;
         const dx = e.clientX - d.x;
         const direction = dx < 0 ? 1 : -1;
@@ -447,6 +629,10 @@ export default function ExhibitStage({
           onStep(direction);
         } else settle();
       }}
+      onPointerLeave={() => {
+        brush.current = null;
+        theatre.current?.leave();
+      }}
       onPointerCancel={cancelDrag}
       onLostPointerCapture={cancelDrag}
     >
@@ -462,6 +648,8 @@ export default function ExhibitStage({
                 data-position={s.position}
                 className="ex-bay"
                 data-room={s.stop!.piece?.type ?? "entrance"}
+                data-threshold={s.stop!.threshold || undefined}
+                data-set={s.stop!.set?.set}
                 inert={!live}
                 aria-hidden={!live || undefined}
               >
@@ -469,11 +657,12 @@ export default function ExhibitStage({
                   key={
                     s.stop!.publication.id +
                     ":" +
-                    (s.stop!.piece?.id ?? "cover")
+                    (s.stop!.piece?.id ?? (s.stop!.threshold ? "wall" : "cover"))
                   }
                   stop={s.stop!}
                   live={live}
                   onEnter={() => onStep(1)}
+                  onJump={onJump}
                 />
               </section>
             );

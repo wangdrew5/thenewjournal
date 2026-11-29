@@ -6,12 +6,14 @@ import type { IssueTheme } from "../data/publications";
 // reverse: the screen shrinks back onto the book, which then slides back into
 // the shelf. The overlay lives outside the routes so it survives route changes.
 export interface Rect {
+  art?: string;
   top: number;
   left: number;
   width: number;
   height: number;
 }
 export interface EnterState {
+  sequence: number;
   kind: "enter";
   rect: Rect;
   theme: IssueTheme;
@@ -20,7 +22,9 @@ export interface EnterState {
   ready: boolean;
 }
 export interface ReturnState {
+  sequence: number;
   kind: "return";
+  art: string;
   id: string;
   theme: IssueTheme;
   /** The book cover to shrink onto, once the shelf has measured it. */
@@ -37,25 +41,23 @@ function emit(next: State) {
 }
 function measure(element: Element): Rect {
   const { top, left, width, height } = element.getBoundingClientRect();
-  return { top, left, width, height };
+  const art = element.querySelector<HTMLImageElement>(".tc-art")?.currentSrc;
+  return { top, left, width, height, art };
 }
 // Clears the overlay if nothing else does (e.g. a bad link or a missing book).
-function safetyNet(finish: () => void) {
-  const mine = ++token;
-  window.setTimeout(() => mine === token && finish(), 2600);
+function begin(next: EnterState | ReturnState) {
+  emit(next);
+  window.setTimeout(() => finishTransition(next.sequence), 2600);
 }
 
-// The route changes at the click, so the reader loads while the cover grows over it;
-// the overlay lifts once it has filled the screen and the reader is there.
 export function startEnter(element: Element, theme: IssueTheme) {
-  emit({ kind: "enter", rect: measure(element), theme, grown: false, ready: false });
-  safetyNet(finishEnter);
+  begin({ sequence: ++token, kind: "enter", rect: measure(element), theme, grown: false, ready: false });
 }
-export function finishEnter() {
-  if (state?.kind === "enter") emit(null);
+export function finishTransition(sequence: number) {
+  if (state?.sequence === sequence) emit(null);
 }
-export function markGrown() {
-  if (state?.kind !== "enter") return;
+export function markGrown(sequence: number) {
+  if (state?.sequence !== sequence || state.kind !== "enter") return;
   if (state.ready) emit(null);
   else state = { ...state, grown: true };
 }
@@ -65,9 +67,8 @@ function markReady() {
   else state = { ...state, ready: true };
 }
 
-export function startReturn(id: string, theme: IssueTheme) {
-  emit({ kind: "return", id, theme, target: null });
-  safetyNet(finishReturn);
+export function startReturn(id: string, theme: IssueTheme, art: string) {
+  begin({ sequence: ++token, kind: "return", id, theme, art, target: null });
 }
 export function setReturnTarget(element: Element) {
   if (state?.kind === "return" && !state.target)

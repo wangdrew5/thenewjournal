@@ -1,0 +1,82 @@
+.film-embed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b0b0c;
+  overflow: hidden;
+}
+.film-embed iframe,
+.film-embed-start {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.film-embed-start {
+  display: block;
+  padding: 0;
+  background: #0b0b0c;
+  cursor: pointer;
+}
+.film-embed-start:disabled {
+  cursor: default;
+}
+.film-embed-start img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.86;
+  transition: opacity 0.3s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.film-embed-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 68px;
+  height: 68px;
+  margin: -34px 0 0 -34px;
+  border-radius: 50%;
+  background: #f4ead8e8;
+  box-shadow: 0 6px 22px #0008;
+  transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.2s;
+}
+.film-embed-play::after {
+  content: "";
+  position: absolute;
+  left: 27px;
+  top: 21px;
+  border-style: solid;
+  border-width: 13px 0 13px 21px;
+  border-color: transparent transparent transparent #2a1d1f;
+}
+.film-embed-start small {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  color: #f4ead8;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+  text-shadow: 0 1px 3px #000;
+}
+.film-embed-start:not(:disabled):hover img,
+.film-embed-start:focus-visible img {
+  opacity: 1;
+  transform: scale(1.025);
+}
+.film-embed-start:not(:disabled):hover .film-embed-play,
+.film-embed-start:focus-visible .film-embed-play {
+  transform: scale(1.1);
+  background: #fff8ec;
+}
+.film-embed-start:focus-visible {
+  outline: 3px solid #f4ead8;
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .film-embed-start img,
+  .film-embed-play {
+    transition: none;
+  }
+}

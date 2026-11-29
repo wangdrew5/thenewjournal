@@ -646,6 +646,7 @@
   line-height: 0.78;
 }
 .sr-film video,
+.sr-film-embed,
 .sr-film-empty {
   width: 100%;
   aspect-ratio: 16 / 10;

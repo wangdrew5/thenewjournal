@@ -1,11 +1,12 @@
+import { useRouteNavigation } from "./routeNavigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { PieceType, Publication } from "../data/publications";
 import { magazinePages, pageFromQuery } from "./magazine";
 import { rememberReadingPosition } from "./readingPosition";
 import { readerPath, workSlug } from "./publicPages";
 
-export function useIssueNav(publication: Publication) {
+export function useIssueNav(publication: Publication, { animateArrowKeys = false } = {}) {
   const [query] = useSearchParams();
   const navigate = useNavigate();
   const { slug } = useParams();
@@ -15,7 +16,7 @@ export function useIssueNav(publication: Publication) {
   const index = pageFromQuery(pages, pieceId ?? null);
   const requested = useRef(index);
   const location = useLocation();
-  const navigationType = useNavigationType();
+  const navigationType = useRouteNavigation();
   // Repeated taps may arrive before a route render commits. Keep the latest
   // request until it lands; browser Back/Forward and link navigation still win.
   useLayoutEffect(() => {
@@ -28,16 +29,16 @@ export function useIssueNav(publication: Publication) {
     rememberReadingPosition(publication.id, page.piece.id, Boolean(view));
   }, [pages, index, publication.id, view]);
   const goTo = useCallback(
-    (target: number) => {
+    (target: number, turnPage = false) => {
       const next = Math.min(pages.length - 1, Math.max(0, target));
-      if (next === requested.current) return;
+      if (next === requested.current && (turnPage || !location.state?.turnPage)) return;
       requested.current = next;
       const page = pages[next];
-      navigate(readerPath(publication, page.piece) + view, { replace: true });
+      navigate(readerPath(publication, page.piece) + view, { replace: true, state: { turnPage } });
     },
-    [pages, publication, navigate, view],
+    [pages, publication, navigate, view, location.state],
   );
-  const step = useCallback((offset: number) => goTo(requested.current + offset), [goTo]);
+  const step = useCallback((offset: number, turnPage = true) => goTo(requested.current + offset, turnPage), [goTo]);
   const goToPiece = useCallback(
     (pieceIndex: number) =>
       goTo(
@@ -53,7 +54,7 @@ export function useIssueNav(publication: Publication) {
       if (
         event.target instanceof HTMLElement &&
         event.target.closest(
-          "input, textarea, select, video, audio, dialog, [contenteditable], .song-player",
+          "input, textarea, select, video, audio, dialog, [contenteditable], .song-player, .sr-read",
         )
       )
         return;
@@ -61,7 +62,7 @@ export function useIssueNav(publication: Publication) {
         return;
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
-        step(event.key === "ArrowRight" ? 1 : -1);
+        step(event.key === "ArrowRight" ? 1 : -1, animateArrowKeys);
       } else if (event.key === "Home") {
         event.preventDefault();
         goTo(0);
@@ -72,8 +73,9 @@ export function useIssueNav(publication: Publication) {
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [goTo, step, pages.length]);
-  return { pages, index, page: pages[index], goTo, step, goToPiece };
+  }, [goTo, step, pages.length, animateArrowKeys]);
+  const turnPage = navigationType === "REPLACE" && location.state?.turnPage === true;
+  return { pages, index, page: pages[index], goTo, step, goToPiece, turnPage };
 }
 
 export function useMediaQuery(query: string) {

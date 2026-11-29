@@ -5,6 +5,7 @@ import type {
   Publication,
 } from "../data/publications";
 import { partnerById } from "../data/partners";
+import { youtubeEmbed, youtubeId } from "./film";
 
 export const PREVIEW_ID = "preview-issue";
 // Keep the original key so existing visitors retain their work after migration.
@@ -152,7 +153,10 @@ const isOptionalText = (value: unknown, max: number) =>
   value === undefined || (typeof value === "string" && value.length <= max);
 const isText = (value: unknown): value is string =>
   typeof value === "string" && value.length <= 12000;
+/** A playable film address: a direct HTTPS video file, or a YouTube video's embed. */
 export function videoUrl(value: string): string | undefined {
+  const youtube = youtubeId(value);
+  if (youtube) return youtubeEmbed(youtube);
   try {
     const url = new URL(value.trim());
     const host = url.hostname.toLowerCase();

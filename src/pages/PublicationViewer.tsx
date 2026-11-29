@@ -1,5 +1,5 @@
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
-import { workSlug } from "../lib/publicPages";
+import { galleryPath, workSlug } from "../lib/publicPages";
 import { useJournal } from "../lib/useJournal";
 import SurrealReader from "../components/surreal/SurrealReader";
 import GalleryReader from "../components/gallery/GalleryReader";
@@ -15,8 +15,11 @@ export default function PublicationViewer() {
   const publication = publications.find((p) => p.id === pubId);
   if (!publication || !publication.pieces.length)
     return <Navigate to="/" replace />;
-  if (slug && !publication.pieces.some(piece => workSlug(publication, piece) === slug))
+  const work = slug ? publication.pieces.find(piece => workSlug(publication, piece) === slug) : undefined;
+  if (slug && !work)
     return <Navigate to={`/publication/${publication.id}/`} replace />;
+  if (work && query.get("view") === "catalog")
+    return <Navigate to={galleryPath(publication, work)} replace />;
   // One audio player per visit to an issue; leaving the issue stops any song.
   return (
     <SongAudioProvider key={publication.id}>
