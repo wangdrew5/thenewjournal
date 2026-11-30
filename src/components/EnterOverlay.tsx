@@ -9,6 +9,8 @@ import { coverArt } from "./table/coverArt";
 import { useJournal } from "../lib/useJournal";
 
 const EASE = [0.32, 0.02, 0.18, 1] as const;
+// The opening grow keeps its original, slower ease-in-out.
+const GROW_EASE = [0.76, 0, 0.24, 1] as const;
 const FULL = "inset(0% 0% 0% 0%)";
 
 function coverMask(rect: Rect) {
@@ -17,7 +19,8 @@ function coverMask(rect: Rect) {
   return `inset(${100 * rect.top / h}% ${100 * (1 - (rect.left + rect.width) / w)}% ${100 * (1 - (rect.top + rect.height) / h)}% ${100 * rect.left / w}%)`;
 }
 
-function CoverArt({ rect, entering }: { rect: Rect; entering: boolean }) {
+// Shrinks the full-screen cover image back onto the cover on the table.
+function CoverArt({ rect }: { rect: Rect }) {
   const scale = Math.max(window.innerWidth / rect.width, window.innerHeight / rect.height);
   const onTable = { x: 0, y: 0, scale: 1, opacity: 1 };
   const fullSize = {
@@ -29,7 +32,7 @@ function CoverArt({ rect, entering }: { rect: Rect; entering: boolean }) {
   return (
     <motion.img src={rect.art} alt="" className="enter-cover-art"
       style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
-      initial={entering ? onTable : fullSize} animate={entering ? fullSize : onTable}
+      initial={fullSize} animate={onTable}
       transition={{ duration: 0.28, ease: EASE }}
     />
   );
@@ -54,33 +57,45 @@ export default function EnterOverlay() {
     if (reduced && current) finishTransition(current.sequence);
   }, [reduced, current]);
 
-  // The mask opens like the edge of the print. The image scales uniformly behind it.
   if (reduced) return null;
-  const entering = current?.kind === "enter";
-  const rect = entering ? current.rect : current?.target;
-  const mask = rect ? coverMask(rect) : FULL;
+  const full = { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight };
+  const target = current?.kind === "return" ? current.target : null;
+  const mask = target ? coverMask(target) : FULL;
   return (
     <AnimatePresence>
-      {current && (
+      {/* Opening an issue: the issue's colour grows out of the cover as a box carrying the
+          journal's name, then fades once the reader is there. */}
+      {current?.kind === "enter" && (
+        <motion.div
+          key={current.sequence}
+          className={`enter-overlay enter-grow enter-${current.theme}`}
+          aria-hidden="true"
+          initial={{ ...current.rect, opacity: 1, borderRadius: 4 }}
+          animate={{ ...full, borderRadius: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.28 } }}
+          transition={{ duration: 0.4, ease: GROW_EASE }}
+          onAnimationComplete={() => markGrown(current.sequence)}
+        >
+          <span className="enter-overlay-mark">The New Journal</span>
+        </motion.div>
+      )}
+      {/* Returning to the table: the mask closes like the edge of the print onto the cover,
+          and the cover image scales uniformly behind it. */}
+      {current?.kind === "return" && (
         <motion.div
           key={current.sequence}
           className={`enter-overlay enter-${current.theme}`}
           aria-hidden="true"
-          initial={{ clipPath: entering ? mask : FULL, opacity: 0 }}
-          animate={{ clipPath: entering ? FULL : mask, opacity: 1 }}
+          initial={{ clipPath: FULL, opacity: 0 }}
+          animate={{ clipPath: mask, opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.12 } }}
-          transition={{ clipPath: { duration: entering ? 0.4 : 0.28, ease: EASE }, opacity: { duration: 0.08 } }}
+          transition={{ clipPath: { duration: 0.28, ease: EASE }, opacity: { duration: 0.08 } }}
           onAnimationComplete={() => {
-            if (entering) markGrown(current.sequence);
-            else if (rect) finishTransition(current.sequence);
+            if (target) finishTransition(current.sequence);
           }}
         >
-          {/* Opening an issue: the issue's colour grows from the cover with the journal's name. */}
-          {entering && <span className="enter-overlay-mark">The New Journal</span>}
-          {current.kind === "return" && !rect && (
-            <img src={current.art} alt="" className="enter-cover-full" />
-          )}
-          {!entering && rect?.art && <CoverArt rect={rect} entering={false} />}
+          {!target && <img src={current.art} alt="" className="enter-cover-full" />}
+          {target?.art && <CoverArt rect={target} />}
         </motion.div>
       )}
     </AnimatePresence>

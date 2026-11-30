@@ -1400,6 +1400,10 @@ body:has(dialog[open]) {
 .enter-museum {
   background: #f4f3ef;
 }
+/* The opening box is sized and placed by its animation, not pinned to the screen. */
+.enter-grow {
+  inset: auto;
+}
 .enter-overlay-mark {
   position: absolute;
   inset: 0;
