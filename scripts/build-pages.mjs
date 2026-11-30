@@ -49,7 +49,7 @@ try {
     if (page.path === "/gallery/") return publishedIssues.map(catalogue).join("");
     if (page.path === "/") {
       return publishedIssues.map(issue =>
-        `<section><h2>${link(readerPath(issue, issue.pieces[0]), issue.caption)}</h2>${catalogue(issue)}</section>`
+        `<section><h2>${link(readerPath(issue), issue.caption)}</h2>${catalogue(issue)}</section>`
       ).join("")
         + renderToStaticMarkup(createElement(TableSignup, { native: true }));
     }

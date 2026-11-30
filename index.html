@@ -7,6 +7,14 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#1d0f06" />
+    <!-- Each page is built with a plain copy of its text for search engines and browsers
+         without JavaScript. While the app loads it stays hidden, so it never flashes on
+         screen; if the app hasn't started after a few seconds, the plain copy shows. -->
+    <script>
+      document.documentElement.classList.add("app-loading");
+      setTimeout(function () { document.documentElement.classList.remove("app-loading"); }, 8000);
+    </script>
+    <style>.app-loading #root > .plain-reader { visibility: hidden; }</style>
     <link rel="alternate" type="application/rss+xml" title="New issues of The New Journal" href="%BASE_URL%issues.xml" />
     <!-- journal-head -->
     <title>The New Journal</title>
