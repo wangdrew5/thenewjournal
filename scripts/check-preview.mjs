@@ -608,7 +608,7 @@ try {
   const homeWithIssue = render("/", Home, "/");
   assert.ok(homeWithIssue.includes("Spring Issue") && !homeWithIssue.includes("The first issue is on its way."));
 
-  assert.ok(homeWithIssue.includes(readerPath(onPages, onPages.pieces[0])), "The cover opens the issue at its first work");
+  assert.ok(homeWithIssue.includes(`href="${readerPath(onPages)}"`), "The cover opens the issue at its cover");
   // Editing a published issue in the editor shows the draft once, in that issue's place.
   const liveIssues = [{ id: "issue-02", draft: { ...songState.draft, publicationId: "issue-02", caption: "A Message" } }];
   assert.ok(m.parsePreviewDraft(JSON.stringify(liveIssues[0].draft)), "The sample published issue is valid");

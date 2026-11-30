@@ -18,6 +18,7 @@ import Partners from "./pages/Partners";
 import { JournalProvider } from "./lib/JournalContext";
 import { useEnterState } from "./lib/enterTransition";
 import EnterOverlay from "./components/EnterOverlay";
+import PhoneNotice from "./components/PhoneNotice";
 
 const Gallery = lazy(() => import("./pages/Gallery"));
 const PublicationViewer = lazy(() => import("./pages/PublicationViewer"));
@@ -94,6 +95,7 @@ export default function App() {
           <NavBar />
           <AnimatedRoutes />
           <EnterOverlay />
+          <PhoneNotice />
         </BrowserRouter>
       </JournalProvider>
     </MotionConfig>

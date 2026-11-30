@@ -94,9 +94,8 @@ function TableCover({
   const navigate = useNavigate();
   const theme = publication.theme ?? "surreal";
   const cover = useRef<HTMLDivElement>(null);
-  // A Dream rooms issue opens at its cover, the entrance to its scenes; a magazine opens
-  // at its first work.
-  const to = theme === "dream" ? readerPath(publication) : readerPath(publication, publication.pieces[0]);
+  // Every issue opens at its cover.
+  const to = readerPath(publication);
 
   // The table measures this cover when a reader comes back to it.
   useLayoutEffect(() => {
