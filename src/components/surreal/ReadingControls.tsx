@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { READ_SIZES, setReadingPrefs, useReadingPrefs } from "../../lib/readingPrefs";
 
-// "Aa": text size and paper tone, for reading comfortably in any light.
-export default function ReadingControls() {
+// "Aa": text size and paper tone, for reading comfortably in any light. A reader can add
+// rows of its own (`children`), such as Still mode on the revolving stage.
+export default function ReadingControls({ children }: { children?: ReactNode }) {
   const prefs = useReadingPrefs();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -86,6 +87,7 @@ export default function ReadingControls() {
               </button>
             </div>
           </div>
+          {children}
         </div>
       )}
     </div>

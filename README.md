@@ -9,18 +9,19 @@ A React publication reader for writing, artwork, films, and songs by incarcerate
 Each publication opens from its cover tile on the home page: the cover grows to fill the screen in that issue's palette and hands off to its own reader.
 
 - **Surreal edition** (`theme: "surreal"`) — a two-page magazine over animated, hand-built SVG dreamscapes (`src/components/surreal/`). Pages turn with a 3D page flip around the spine; the backdrop crossfades to a new scene as you read and leans with the mouse. Phones get a single page that peels away.
-- **Gallery edition** (`theme: "museum"`) — an exhibition built in Three.js (`src/components/gallery/`). The reading room, art gallery, screening room, and listening room each have their own architecture. Each step turns the camera toward the next wall in 0.84 seconds. Neighbouring walls meet at a shared corner post and carry their own artwork and labels. Narrow screens use a smaller turn angle. A work can have a room of its own, built from the work, with a room name and a short wall text: add it to `src/components/gallery/exhibitSets.ts` (keyed by piece id) and its geometry to `setBuilders.ts`. Works without one hang in the standard room for their medium. Visitors can drag, swipe, or use the navigation controls. Still mode switches rooms immediately and remembers the preference locally. The gallery also honors the device’s reduced-motion setting.
+- **Dream rooms edition** (`theme: "dream"`) — calm, surreal places on a revolving stage built in Three.js (`src/components/gallery/`). Each kind of work has its own scene (`dreamScenes.ts`): writing in a library on a sea of clouds, artwork and stills in a gallery standing in still water, film in an open-air theatre under the moon, songs on a moonlit lake, and the issue's entrance at a door standing in the tide. Each step turns the camera toward the next scene in 0.84 seconds; neighbouring scenes meet at a pale column. Floating things (books, frames, lanterns, fireflies) drift slowly. Visitors can drag, swipe, or use the navigation controls. Still mode switches scenes immediately, holds everything at rest, and remembers the preference locally; the stage also honors the device's reduced-motion setting. Issue 02 uses this edition.
+- **Gallery edition** (`theme: "museum"`) — the same revolving stage, kept for older drafts.
 
 Both readers share URL-based page state (`src/lib/useIssueNav.ts`), so direct links, the contents dialog, arrow keys (plus Home/End), and bookmarks behave the same. The scenes and gallery sculpture are decorative brand artwork, never attributed to contributors.
 
-The home page displays the issue covers together on the reading table. Open a cover to read the magazine, or expand the contents below the table to choose a specific work. **Continue reading** restores the last work and relative scroll position on this browser. **Resume gallery visit** returns to the same work in the full exhibition. Shared magazine links open at the start of a work. The editor’s desk appears in development.
+The home page displays the issue covers together on the reading table. Open a cover to read the issue. The **Gallery** page (`/gallery/`) shows every published work as a card on a dark wall; a card opens the work, and its address (`/gallery/?issue=…&work=…`) can be shared. The editor’s desk appears in development.
 
 ## Songs
 
 A song (`type: "song"`) has a title, an artist or performer credit, a direct audio-file link (`audioSrc`), and an optional transcript (`transcript`, one string per line; empty strings are the blank lines between verses).
 
 - **Surreal edition:** the left page carries the title, credit, and player over the illustration; the right page holds the transcript in the book's paper and type. Long transcripts scroll on one page. On phones the player sits above the transcript.
-- **Gallery edition:** the listening room pairs the title and performer credit with a player and scrollable transcript.
+- **Dream rooms edition:** the listening lake pairs the title and performer credit with a player and scrollable transcript.
 
 Playback uses one audio element per visit to an issue (`src/lib/SongAudioProvider.tsx`). The book draws temporary copies of a page while it turns; those copies show the same playback state but are inert, so a turn never duplicates or restarts a song, and only one song can play. Songs never autoplay. Leaving a song's page pauses it and keeps its place for the rest of the visit; leaving the reader stops it. Player controls and transcript scrolling never turn the page.
 

@@ -17,7 +17,7 @@ import {
 } from "../../lib/enterTransition";
 import { issueName } from "../../lib/issueLabel";
 import { readerPath } from "../../lib/publicPages";
-import { themeNames } from "../../lib/magazine";
+import { coverLook, themeNames } from "../../lib/magazine";
 // Printed stills from the reader’s Tide Door, Night Whale, and Clock Desert illustrations.
 import { coverArt } from "./coverArt";
 import clockDesert from "../../assets/table/clock-desert.webp";
@@ -94,7 +94,9 @@ function TableCover({
   const navigate = useNavigate();
   const theme = publication.theme ?? "surreal";
   const cover = useRef<HTMLDivElement>(null);
-  const to = readerPath(publication, publication.pieces[0]);
+  // A Dream rooms issue opens at its cover, the entrance to its scenes; a magazine opens
+  // at its first work.
+  const to = theme === "dream" ? readerPath(publication) : readerPath(publication, publication.pieces[0]);
 
   // The table measures this cover when a reader comes back to it.
   useLayoutEffect(() => {
@@ -109,13 +111,13 @@ function TableCover({
       return;
     if (event.detail === 0 || reduced || !cover.current) return;
     event.preventDefault();
-    startEnter(cover.current, theme);
+    startEnter(cover.current, coverLook(theme));
     navigate(to);
   }
   return (
     <Link
       to={to}
-      className={`tc tc-${theme} ${lifted ? "is-lifted" : ""} ${arriving ? "is-arriving" : ""}`}
+      className={`tc tc-${coverLook(theme)} ${lifted ? "is-lifted" : ""} ${arriving ? "is-arriving" : ""}`}
       style={{ zIndex: lifted ? 2 : 1 }}
       aria-label={`Open ${publication.caption}, ${issueName(publication)}, ${themeNames[theme]} edition`}
       onClick={click}

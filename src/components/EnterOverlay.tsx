@@ -6,6 +6,7 @@ import {
 } from "../lib/enterTransition";
 import { useMediaQuery } from "../lib/useIssueNav";
 import { coverArt } from "./table/coverArt";
+import { coverLook } from "../lib/magazine";
 import { useJournal } from "../lib/useJournal";
 
 const EASE = [0.32, 0.02, 0.18, 1] as const;
@@ -51,7 +52,7 @@ export default function EnterOverlay() {
     const id = decodeURIComponent(from.split("/")[2] ?? "");
     const publication = publications.find((p) => p.id === id);
     if (publication && publication.theme !== "museum")
-      startReturn(id, publication.theme ?? "surreal", coverArt(publication));
+      startReturn(id, coverLook(publication.theme), coverArt(publication));
   }, [pathname, publications, reduced]);
   useLayoutEffect(() => {
     if (reduced && current) finishTransition(current.sequence);

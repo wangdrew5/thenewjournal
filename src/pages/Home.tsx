@@ -3,17 +3,13 @@ import { motion } from "framer-motion";
 import { useMediaQuery } from "../lib/useIssueNav";
 import { useJournal } from "../lib/useJournal";
 import CoverTable from "../components/table/CoverTable";
-import { matchesPublished } from "../data/publishedIssues";
-import { PREVIEW_ID } from "../lib/preview";
 import { TableSignup } from "../components/EmailSignup";
 
 export default function Home() {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const journal = useJournal();
-  // In development the local draft has its own tile, unless it is exactly what is published.
-  const publications = journal.publications.filter(
-    (p) => p.id !== PREVIEW_ID || !journal.draft || !matchesPublished(journal.draft),
-  );
+  // In development the editor's draft is among these, in place of the issue it edits.
+  const publications = journal.publications;
   // Gallery-edition issues live in the Gallery, as individual works; the table holds magazines.
   const magazines = publications.filter((p) => p.theme !== "museum");
   return (

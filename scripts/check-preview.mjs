@@ -345,7 +345,7 @@ try {
     "Restore issue",
   ])
     assert.ok(editor.includes(label), label);
-  for (const theme of ["surreal", "museum"]) {
+  for (const theme of ["surreal", "dream", "museum"]) {
   journal.publications = [{ ...m.previewPublication(state.draft), theme }];
   for (const [id, expected] of [
     ["preview-one", "First line"],
@@ -476,7 +476,7 @@ try {
   const { pieceKind } = await server.ssrLoadModule("/src/lib/useIssueNav.ts");
   assert.equal(pieceKind.song, "Song");
   journal.publications = [songPublication];
-  for (const theme of ["surreal", "museum"]) {
+  for (const theme of ["surreal", "dream", "museum"]) {
     journal.publications = [{ ...songPublication, theme }];
     const reader = render(`/publication/preview-issue?piece=preview-song-1`, Reader, "/publication/:pubId");
     for (const text of ["River Song", "The Wardens", "Transcript", "Verse two line", "After a long gap", "Play River Song", "Seek in River Song"])
@@ -608,8 +608,17 @@ try {
   const homeWithIssue = render("/", Home, "/");
   assert.ok(homeWithIssue.includes("Spring Issue") && !homeWithIssue.includes("The first issue is on its way."));
 
-  for (const piece of onPages.pieces)
-    assert.ok(homeWithIssue.includes(readerPath(onPages, piece)), "Every work has a direct contents link");
+  assert.ok(homeWithIssue.includes(readerPath(onPages, onPages.pieces[0])), "The cover opens the issue at its first work");
+  // Editing a published issue in the editor shows the draft once, in that issue's place.
+  const liveIssues = [{ id: "issue-02", draft: { ...songState.draft, publicationId: "issue-02", caption: "A Message" } }];
+  assert.ok(m.parsePreviewDraft(JSON.stringify(liveIssues[0].draft)), "The sample published issue is valid");
+  const shownLive = published.publishedPublications(liveIssues);
+  const editedDraft = { ...liveIssues[0].draft, caption: "A Message, edited" };
+  const withEdit = published.withDraft(shownLive, editedDraft, liveIssues);
+  assert.equal(withEdit.length, 1, "An edited published issue is not shown twice");
+  assert.equal(withEdit[0].caption, "A Message, edited", "The draft stands in the published issue's place");
+  assert.equal(published.withDraft(shownLive, liveIssues[0].draft, liveIssues), shownLive, "An unchanged draft shows only the published issue");
+  assert.equal(published.withDraft(shownLive, { ...editedDraft, publicationId: "issue-03" }, liveIssues).length, 2, "A new issue is added after the published ones");
   journal.publications = [{ ...onPages, theme: "museum" }];
   assert.ok(!render("/", Home, "/").includes("The first issue is on its way."), "A gallery edition counts as a published issue");
   journal.publications = [onPages];

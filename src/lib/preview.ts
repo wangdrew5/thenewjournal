@@ -224,7 +224,7 @@ export function parsePreviewDraft(raw: string | null): PreviewDraft | null {
       !d ||
       !isText(d.caption) ||
       !isImage(d.cover) ||
-      (d.theme !== undefined && d.theme !== "surreal" && d.theme !== "museum") ||
+      (d.theme !== undefined && d.theme !== "surreal" && d.theme !== "museum" && d.theme !== "dream") ||
       !isOptionalText(d.issueNumber, 12) ||
       // Loose on purpose: a half-typed address must still save and reload. Publishing
       // checks it strictly (isPublicationId).

@@ -1,16 +1,17 @@
-import { useRouteNavigation } from "../lib/routeNavigation";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { useCallback, useEffect, useMemo, useLayoutEffect, useRef } from "react";
-import { useJournal } from "../lib/useJournal";
-import { PREVIEW_ID } from "../lib/preview";
-import { matchesPublished } from "../data/publishedIssues";
-import { galleryPath, workSlug } from "../lib/publicPages";
-import { rememberReadingPosition } from "../lib/readingPosition";
-import { SongAudioProvider } from "../lib/SongAudioProvider";
-import type { Piece, Publication } from "../data/publications";
-import { GalleryWalk } from "../components/gallery/GalleryReader";
-import { exhibitsFor, type Exhibit } from "../components/gallery/exhibits";
+import { galleryPath, readerPath, workSlug } from "../lib/publicPages";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { verseLine } from "../lib/verse";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { useMediaQuery } from "../lib/useIssueNav";
+import { embeddedId } from "../lib/film";
 import { wallPreview } from "../lib/wallPreview";
+import FilmEmbed from "../components/pieces/FilmEmbed";
+import { useJournal } from "../lib/useJournal";
+import { issueName } from "../lib/issueLabel";
+import type { Piece, Publication } from "../data/publications";
+import ShareButton from "../components/pieces/ShareButton";
+import { rememberReadingPosition } from "../lib/readingPosition";
 import "../components/gallerywall/gallerywall.css";
 
 interface Work {
@@ -21,28 +22,13 @@ interface Work {
 // A few opening lines for the wall. Song lyrics run long, so fewer of them.
 function snippet(piece: Piece) {
   const lines =
-    piece.type === "poem"
-      ? piece.lines
-      : piece.type === "song"
-        ? piece.transcript
-        : [];
-  return lines
-    .filter((line) => line.trim())
-    .slice(0, piece.type === "song" ? 2 : 4);
+    piece.type === "poem" ? piece.lines : piece.type === "song" ? piece.transcript : [];
+  return lines.filter((line) => line.trim()).slice(0, piece.type === "song" ? 2 : 4);
 }
 
-function WorkCard({
-  work,
-  onOpen,
-}: {
-  work: Work;
-  onOpen: (element: HTMLElement) => void;
-}) {
+function WorkCard({ work, onOpen }: { work: Work; onOpen: (element: HTMLElement) => void }) {
   const { piece, publication } = work;
-  const label =
-    piece.type === "poem"
-      ? "Writing"
-      : piece.type[0].toUpperCase() + piece.type.slice(1);
+  const label = piece.type === "poem" ? "Writing" : piece.type[0].toUpperCase() + piece.type.slice(1);
   return (
     <li className={`gw-item gw-${piece.type}`}>
       <button
@@ -70,12 +56,7 @@ function WorkCard({
         {piece.type === "film" && (
           <span className="gw-screen">
             {wallPreview(piece.videoSrc) && (
-              <img
-                className="gw-poster"
-                src={wallPreview(piece.videoSrc)}
-                alt=""
-                loading="lazy"
-              />
+              <img className="gw-poster" src={wallPreview(piece.videoSrc)} alt="" loading="lazy" />
             )}
             <span className="gw-play" aria-hidden="true" />
           </span>
@@ -99,153 +80,241 @@ function WorkCard({
   );
 }
 
-export default function Gallery() {
-  const journal = useJournal();
-  const [query] = useSearchParams();
-  const location = useLocation();
-  const navigationType = useRouteNavigation();
-  const navigate = useNavigate();
-  const catalogButton = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLDialogElement>(null);
-  const groups = useMemo(
-    () =>
-      journal.publications
-        .filter(
-          (p) =>
-            p.id !== PREVIEW_ID ||
-            !journal.draft ||
-            !matchesPublished(journal.draft),
-        )
-        .map(exhibitsFor)
-        .filter((works) => works.length),
-    [journal.publications, journal.draft],
+const sourceVerb: Record<Piece["type"], string> = {
+  poem: "Read",
+  art: "See",
+  film: "Watch",
+  song: "Listen to",
+};
+
+// A work looked at closely. Every kind shares one column: its title and maker, then the work.
+function Look({ piece }: { piece: Piece }) {
+  const [audioFailed, setAudioFailed] = useState(false);
+  return (
+    <article className={`gw-look gw-look-${piece.type}`}>
+      <header className="gw-look-head">
+        <h2>{piece.title}</h2>
+        <span>{piece.author}</span>
+      </header>
+      {piece.type === "art" &&
+        (piece.imageSrc ? (
+          <img className="gw-look-image" src={piece.imageSrc} alt={piece.imageAlt ?? `${piece.title} by ${piece.author}`} />
+        ) : (
+          <p className="gw-look-missing">Artwork not yet available.</p>
+        ))}
+      {piece.type === "poem" && (
+        <div className="gw-look-lines">
+          {piece.lines.map((line, index) => (
+            <p key={index}>{verseLine(line)}</p>
+          ))}
+        </div>
+      )}
+      {piece.type === "film" && (
+        <>
+          {embeddedId(piece.videoSrc) ? (
+            <FilmEmbed className="gw-look-video" src={piece.videoSrc!} title={piece.title} />
+          ) : piece.videoSrc ? (
+            <video className="gw-look-video" src={piece.videoSrc} controls preload="metadata" />
+          ) : (
+            <p className="gw-look-missing">Film not yet available.</p>
+          )}
+          {piece.logline && <p className="gw-look-note">{piece.logline}</p>}
+        </>
+      )}
+      {piece.type === "song" && (
+        <>
+          {piece.audioSrc ? (
+            <audio
+              className="gw-look-audio"
+              src={piece.audioSrc}
+              controls
+              preload="metadata"
+              aria-label={`Play ${piece.title}`}
+              onError={() => setAudioFailed(true)}
+              onLoadedMetadata={() => setAudioFailed(false)}
+            />
+          ) : (
+            <p className="gw-look-missing">Song not yet available.</p>
+          )}
+          {audioFailed && (
+            <p role="alert" className="gw-look-note">
+              This song could not play right now.
+            </p>
+          )}
+          {piece.transcript.some((line) => line.trim()) && (
+            <section className="gw-look-lines" aria-label={`Transcript of ${piece.title}`}>
+              {piece.transcript.map((line, index) => (
+                <p key={index}>{verseLine(line)}</p>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+    </article>
   );
-  const works = useMemo(() => groups.flat(), [groups]);
-  // With more than one issue on show, each issue opens with a wall of its own, so
-  // visitors can tell where one issue ends and the next begins.
-  const stops = useMemo(() => {
-    if (!works.length) return [];
-    const divided = groups.length > 1;
-    const walk: Exhibit[] = [];
-    const issues: NonNullable<Exhibit["issues"]> = [];
-    for (const group of groups) {
-      if (divided) {
-        const publication = group[0].publication;
-        issues.push({ publication, works: group.length, at: walk.length + 1 });
-        walk.push({ publication, variant: 1, threshold: true });
-      }
-      walk.push(...group);
-    }
-    return [
-      {
-        publication: works[0].publication,
-        variant: 0,
-        catalogSize: works.length,
-        issues: divided ? issues : undefined,
-      },
-      ...walk,
-    ];
-  }, [groups, works]);
-  const issueId = query.get("issue");
-  const slug = query.get("work");
-  const current = Math.max(0, stops.findIndex(stop =>
-    stop.publication.id === issueId &&
-    (stop.piece
-      ? workSlug(stop.publication, stop.piece) === slug
-      : !!stop.threshold && !slug),
-  ));
-  const requested = useRef(current);
-  useLayoutEffect(() => { requested.current = current; }, [current]);
-  const goTo = useCallback((index: number, turnPage = false) => {
-    const stop = stops[index];
-    if (!stop || (index === requested.current && (turnPage || !location.state?.turnPage))) return;
-    requested.current = index;
-    const path = stop.piece
-      ? galleryPath(stop.publication, stop.piece)
-      : stop.threshold
-        ? "/gallery/?" + new URLSearchParams({ issue: stop.publication.id })
-        : "/gallery/";
-    navigate(path, { replace: true, state: { turnPage } });
-  }, [navigate, stops, location.state]);
-  const step = useCallback((dir: -1 | 1) => {
-    goTo(requested.current + dir, true);
-  }, [goTo]);
+}
+
+function WorkDialog({
+  works,
+  index,
+  onClose,
+  onStep,
+}: {
+  works: Work[];
+  index: number;
+  onClose: () => void;
+  onStep: (offset: -1 | 1) => void;
+}) {
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const { piece, publication } = works[index];
   useEffect(() => {
-    const stop = stops[current];
-    if (stop?.piece)
-      rememberReadingPosition(stop.publication.id, stop.piece.id, "catalog");
-  }, [stops, current]);
+    rememberReadingPosition(publication.id, piece.id, "catalog");
+  }, [publication.id, piece.id]);
+  function dismiss() {
+    dialog.current?.close();
+    onClose();
+  }
   useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (
-        e.altKey ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.shiftKey ||
-        (e.target as Element)?.closest(
-          "input, textarea, select, audio, video, dialog, .song-player, [contenteditable]",
-        )
-      )
-        return;
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        step(e.key === "ArrowRight" ? 1 : -1);
-      }
-    }
+    dialog.current?.showModal();
+    close.current?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+  useEffect(() => {
+    dialog.current?.scrollTo({ top: 0 });
+  }, [index]);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest("audio, video, input, textarea, select")) return;
+      if (event.key === "ArrowRight") onStep(1);
+      else if (event.key === "ArrowLeft") onStep(-1);
+    };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [step]);
-  if (!stops.length)
-    return (
-      <main className="gw-page">
-        <Link to="/">← All issues</Link>
-        <h1>Gallery</h1>
-        <p>The first works are on their way.</p>
-      </main>
-    );
+  }, [onStep]);
   return (
-    <SongAudioProvider>
-      <GalleryWalk
-        stops={stops}
-        index={current}
-        turnPage={navigationType === "REPLACE" && location.state?.turnPage === true}
-        goTo={goTo}
-        step={step}
-        catalog
-      >
-        <button
-          ref={catalogButton}
-          className="micro-button"
-          onClick={() => list.current?.showModal()}
-          aria-haspopup="dialog"
+    <motion.dialog
+      ref={dialog}
+      className="gw-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-label={piece.title}
+      initial={{ opacity: reduced ? 1 : 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reduced ? 0 : 0.2 }}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+      onClick={(event) => event.target === event.currentTarget && dismiss()}
+    >
+      <div className="gw-dialog-bar">
+        <div>
+          <span>
+            {index + 1} of {works.length}
+          </span>
+          <ShareButton key={piece.id} publication={publication} piece={piece} />
+          <button ref={close} type="button" onClick={dismiss}>
+            Close
+          </button>
+        </div>
+      </div>
+      <div className="gw-dialog-body">
+        <Look key={piece.id} piece={piece} />
+        <Link
+          className="gw-source"
+          to={readerPath(publication, piece)}
         >
-          All works
-        </button>
-        <dialog ref={list} className="ex-catalog" aria-label="All works"
-          onClose={() => catalogButton.current?.focus({ preventScroll: true })}>
-          <header>
-            <h2>All works</h2>
-            <form method="dialog">
-              <button className="micro-button">Close</button>
-            </form>
-          </header>
+          {sourceVerb[piece.type]} it in {publication.caption}, {issueName(publication)}
+        </Link>
+      </div>
+      {works.length > 1 && (
+        <div className="gw-dialog-nav">
+          <button type="button" onClick={() => onStep(-1)}>
+            Previous work
+          </button>
+          <button type="button" onClick={() => onStep(1)}>
+            Next work
+          </button>
+        </div>
+      )}
+    </motion.dialog>
+  );
+}
+
+export default function Gallery() {
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const journal = useJournal();
+  const navigate = useNavigate();
+  const [query] = useSearchParams();
+  const opener = useRef<HTMLElement | null>(null);
+
+  const all = useMemo<Work[]>(
+    () =>
+      journal.publications.flatMap((publication) =>
+        publication.pieces.map((piece) => ({ piece, publication })),
+      ),
+    [journal.publications],
+  );
+  const works = all;
+  // The open work lives in the address (/gallery/?issue=…&work=…), so it can be shared,
+  // bookmarked and resumed.
+  const found = works.findIndex(
+    ({ publication, piece }) =>
+      publication.id === query.get("issue") && workSlug(publication, piece) === query.get("work"),
+  );
+  const open = found < 0 ? null : found;
+  function setOpen(index: number | null) {
+    const work = index === null ? undefined : works[index];
+    navigate(work ? galleryPath(work.publication, work.piece) : "/gallery/", { replace: true });
+  }
+
+  function step(offset: -1 | 1) {
+    if (open !== null) setOpen((open + offset + works.length) % works.length);
+  }
+  function close() {
+    setOpen(null);
+    opener.current?.focus();
+  }
+  return (
+    <main className="gw-page mx-auto max-w-6xl px-6 pb-24 sm:px-10">
+      <motion.header
+        className="gw-heading"
+        initial={{ opacity: reduced ? 1 : 0, y: reduced ? 0 : 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduced ? 0 : 0.4 }}
+      >
+        <h1>Gallery</h1>
+      </motion.header>
+      {all.length === 0 ? (
+        <p className="gw-empty">The first works are on their way.</p>
+      ) : (
+        <>
           <ul className="gw-wallgrid">
-            {works.map(
-              (work) =>
-                work.piece && (
-                  <WorkCard
-                    key={work.publication.id + ":" + work.piece.id}
-                    work={{ publication: work.publication, piece: work.piece }}
-                    onOpen={() => {
-                      list.current?.close();
-                      goTo(stops.indexOf(work));
-                    }}
-                  />
-                ),
-            )}
+            {works.map((work, index) => (
+              <WorkCard
+                key={`${work.publication.id}:${work.piece.id}`}
+                work={work}
+                onOpen={(element) => {
+                  opener.current = element;
+                  setOpen(index);
+                }}
+              />
+            ))}
           </ul>
-        </dialog>
-      </GalleryWalk>
-    </SongAudioProvider>
+        </>
+      )}
+      <AnimatePresence>
+        {open !== null && works[open] && (
+          <WorkDialog key="dialog" works={works} index={open} onClose={close} onStep={step} />
+        )}
+      </AnimatePresence>
+    </main>
   );
 }

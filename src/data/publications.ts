@@ -1,4 +1,9 @@
-export type IssueTheme = "surreal" | "museum";
+/**
+ * How an issue is read. "surreal": a page-flip book over dreamscapes. "dream": calm,
+ * surreal rooms on a revolving stage, one room per work. "museum": the Gallery edition,
+ * the same revolving stage.
+ */
+export type IssueTheme = "surreal" | "museum" | "dream";
 
 export type GlowColor = "green";
 

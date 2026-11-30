@@ -1,259 +1,43 @@
-/* The foyer and the navigation rail stay fixed while the exhibition revolves. */
-.gal-reader {
-  --rail: #181b19;
-  --rail-ink: #f4ecdb;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100dvh;
-  min-height: 300px;
-  overflow: hidden;
-  background: var(--rail);
-  color: var(--rail-ink);
+/* The Dream rooms reader: the scene fills the screen and the Surreal edition's controls
+   float over it, top and bottom. The work stands centred in the space between them. */
+.dream-reader {
+  justify-content: space-between;
+  background: #0b1020;
   font:
     400 14px/1.4 "Lato",
     system-ui,
     sans-serif;
 }
-.gal-top,
-.gal-bottom {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 18px;
-  padding-inline: max(22px, 4vw, env(safe-area-inset-left))
-    max(22px, 4vw, env(safe-area-inset-right));
+.dream-reader .gal-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
 }
-.gal-top {
-  padding-block: max(8px, env(safe-area-inset-top)) 8px;
-  border-bottom: 1px solid #ac996b54;
+.dream-reader .sr-chrome {
+  pointer-events: none;
 }
-.gal-title {
-  font:
-    italic 500 clamp(18px, 2vw, 25px)/1.1 "Cormorant Garamond",
-    Georgia,
-    serif;
+.dream-reader .sr-chrome > * {
+  pointer-events: auto;
 }
-.gal-back,
-.gal-step,
-.gal-source {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65em;
-  min-height: 44px;
-  width: fit-content;
+.dream-reader .ex-bay {
+  /* One definite cell, so a work can size itself to the space between the controls. */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 84px 24px 96px;
 }
-.gal-back:hover,
-.gal-source:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-.gal-actions {
-  justify-self: end;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.gal-actions .micro-button,
-.ex-catalog .micro-button {
-  min-height: 44px;
-  border: 1px solid #c5b69566;
-  border-radius: 4px;
-  color: #f5efdf;
-  background: transparent;
-  padding-inline: 13px;
-}
-.gal-actions .micro-button:hover,
-.ex-catalog .micro-button:hover {
-  background: #333932;
-}
-.gal-reader :where(button, a, [tabindex]):focus-visible {
+.dream-reader :where(button, a, [tabindex]):focus-visible {
   outline: 2px solid #f4bb74;
   outline-offset: 3px;
 }
-.gal-reader .issue-dialog {
-  color: #f5efdf;
-}
-.gal-stage {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.gal-bottom {
-  min-height: 66px;
-  border-top: 1px solid #ac996b54;
-  padding-block: 5px max(5px, env(safe-area-inset-bottom));
-}
-.gal-step {
-  min-width: 44px;
-  color: inherit;
-  cursor: pointer;
-}
-.gal-step:last-child,
-.gal-bottom > .issue-follow {
-  justify-self: end;
-  justify-content: end;
-}
-.gal-step:disabled {
-  opacity: 0.32;
+.dream-reader .sr-read-row button:disabled {
   cursor: default;
 }
-.gal-step > span[aria-hidden] {
-  font-size: 21px;
-}
-.gal-index {
-  display: grid;
-  justify-items: center;
-  min-width: 0;
-}
-.gal-count {
-  max-width: min(46vw, 480px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: #e7ddc7;
-  font-size: 13px;
-}
-.gal-ticks {
-  display: flex;
-}
-.gal-ticks button {
-  width: 26px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.gal-ticks button::after {
-  content: "";
-  width: 18px;
-  height: 2px;
-  background: #7c796d;
-}
-.gal-ticks button[aria-current]::after {
-  background: #efc789;
-  height: 4px;
-}
-.gal-source {
-  color: #ead3a7;
-  text-decoration: underline;
-  text-underline-offset: 0.22em;
-  margin-right: 4px;
-}
-.ex-catalog {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  width: min(920px, 92vw);
-  max-height: 85dvh;
-  overflow: auto;
-  padding: clamp(16px, 3vw, 38px);
-  background: #1b201d;
-  color: #f3e9d8;
-  border: 1px solid #736b57;
-}
-.ex-catalog::backdrop {
-  background: #0a0c0bdc;
-}
-.ex-catalog > header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.ex-catalog h2 {
-  font:
-    500 36px/1.1 "Cormorant Garamond",
-    Georgia,
-    serif;
-}
-.ex-catalog .gw-wallgrid {
-  margin-top: 24px;
-}
-.ex-catalog .gw-screen {
-  position: relative;
-}
-.gw-poster {
-  position: absolute;
-  inset: 0;
-  object-fit: cover;
-  width: 100%;
-  height: 100%;
-}
 @media (max-width: 700px) {
-  .gal-top,
-  .gal-bottom {
-    gap: 8px;
-    padding-inline: max(12px, env(safe-area-inset-left))
-      max(12px, env(safe-area-inset-right));
-  }
-  .gal-top {
-    grid-template-columns: auto 1fr;
-  }
-  .gal-title {
-    display: none;
-  }
-  .gal-step-label {
-    display: none;
-  }
-  .gal-bottom {
-    min-height: 60px;
-  }
-  .gal-count {
-    max-width: 41vw;
-    font-size: 12px;
-  }
-  .gal-actions {
-    gap: 6px;
-  }
-  .gal-actions .micro-button {
-    padding-inline: 9px;
-  }
-  .gal-source {
-    font-size: 12px;
+  .dream-reader .ex-bay {
+    padding: 72px 12px 88px;
   }
 }
-@media (max-height: 500px) and (orientation: landscape) {
-  .gal-top,
-  .gal-bottom {
-    min-height: 44px;
-    padding-block: 0;
-  }
-  .gal-ticks {
-    display: none;
-  }
-}
-
-/* An issue's number marks where its works begin among the ticks. */
-.gal-ticks .gal-tick-issue {
-  width: auto;
-  min-width: 24px;
-  padding-inline: 3px;
-  margin-left: 6px;
-  color: #9d9786;
-  font: 600 10.5px / 1 "Lato", sans-serif;
-  letter-spacing: 0.06em;
-}
-.gal-ticks .gal-tick-issue::after {
-  content: none;
-}
-.gal-ticks .gal-tick-issue:is([aria-current], [data-within]) {
-  color: #efc789;
-}
-.gal-ticks .gal-tick-issue[aria-current] {
-  text-decoration: underline 2px;
-  text-underline-offset: 4px;
-}
-@media (max-width: 420px) {
-  .gal-ticks button {
-    width: 20px;
-  }
-  .gal-ticks button::after {
-    width: 14px;
-  }
-  .gal-ticks .gal-tick-issue {
-    min-width: 20px;
-    margin-left: 3px;
+@media (orientation: landscape) and (max-height: 520px) {
+  .dream-reader .ex-bay {
+    padding: 58px 64px 62px;
   }
 }

@@ -1,150 +1,39 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import type { Publication } from "../../data/publications";
-import { issueName } from "../../lib/issueLabel";
-import { useIssueNav, pad } from "../../lib/useIssueNav";
+import { useIssueNav } from "../../lib/useIssueNav";
 import { PREVIEW_ID } from "../../lib/preview";
-import { readerPath } from "../../lib/publicPages";
 import { useFinishEnterOnMount } from "../../lib/enterTransition";
+import { setStillMode, useStillMode } from "../../lib/stillMode";
 import IssueContents from "../pieces/IssueContents";
 import ShareButton from "../pieces/ShareButton";
 import IssueSubscription from "../IssueSubscription";
+import ReadingControls from "../surreal/ReadingControls";
 import ExhibitStage from "./ExhibitStage";
-import { exhibitsFor, type Exhibit } from "./exhibits";
+import { exhibitsFor } from "./exhibits";
+import "../surreal/surreal.css";
 import "./gallery.css";
 
-type Props = {
-  stops: Exhibit[];
-  index: number;
-  turnPage: boolean;
-  goTo: (index: number) => void;
-  step: (dir: -1 | 1) => void;
-  children: ReactNode;
-  catalog?: boolean;
-};
-
-export function GalleryWalk({
-  stops,
-  index,
-  turnPage,
-  goTo,
-  step,
-  children,
-  catalog = false,
-}: Props) {
-  const { publication, piece, threshold } = stops[index];
-  const last = stops.length - 1;
-  const works = stops.filter((s) => s.piece);
-  const divided = stops.some((s) => s.threshold);
-  // Past a dozen stops the ticks no longer fit; an issue-divided walk keeps one mark per issue.
-  const compact = stops.length > 12;
-  let issueAt = 0;
-  for (let n = 0; n <= index; n++) if (stops[n].threshold) issueAt = n;
-  const where = piece
-    ? pad(works.indexOf(stops[index]) + 1) + " / " + pad(works.length) + " · " + piece.title
-    : threshold
-      ? issueName(publication) + " · " + publication.caption
-      : "Entrance";
+// Still mode sits in the reading settings, beside text size and paper.
+function StillRow() {
+  const { still, forced } = useStillMode();
   return (
-    <div className="gal-reader">
-      <header className="gal-top">
-        <Link to="/" className="gal-back">
-          <span aria-hidden="true">←</span> All issues
-        </Link>
-        <p className="gal-title">
-          {catalog ? "The New Journal Gallery" : publication.caption}
-        </p>
-        <div className="gal-actions reader-actions">
-          {catalog && piece && (
-            <Link className="gal-source" to={readerPath(publication, piece)}>
-              Open in {issueName(publication)}
-            </Link>
-          )}
-          {children}
-          {(!catalog || piece) && (
-            <ShareButton
-              key={piece?.id ?? publication.id}
-              publication={publication}
-              piece={piece}
-              catalog={catalog}
-              gallery={publication.theme !== "museum"}
-            />
-          )}
-        </div>
-      </header>
-      <main className="gal-stage" aria-label="Gallery walk">
-        <ExhibitStage stops={stops} index={index} turnPage={turnPage} onStep={step} onJump={goTo} />
-      </main>
-      <nav className="gal-bottom" aria-label="Exhibition">
-        <button
-          className="gal-step"
-          type="button"
-          aria-label="Previous work"
-          disabled={!index}
-          onClick={() => step(-1)}
-        >
-          <span aria-hidden="true">←</span>
-          <span className="gal-step-label">Previous</span>
+    <div className="sr-read-row">
+      <span>Motion</span>
+      <div>
+        <button type="button" aria-pressed={!still} disabled={forced} onClick={() => setStillMode(false)}>
+          Drift
         </button>
-        <div className="gal-index">
-          <span className="gal-count" aria-live="polite" aria-atomic="true">
-            {where}
-          </span>
-          {(!compact || divided) && (
-            <div className="gal-ticks">
-              {stops.map((s, n) =>
-                s.threshold ? (
-                  <button
-                    key={n}
-                    className="gal-tick-issue"
-                    aria-label={issueName(s.publication) + ", " + s.publication.caption}
-                    aria-current={index === n ? "step" : undefined}
-                    data-within={n === issueAt && index !== n ? "" : undefined}
-                    onClick={() => goTo(n)}
-                  >
-                    {s.publication.issueNumber ?? "•"}
-                  </button>
-                ) : compact && s.piece ? null : (
-                  <button
-                    key={n}
-                    aria-label={s.piece?.title ?? "Entrance"}
-                    aria-current={index === n ? "step" : undefined}
-                    onClick={() => goTo(n)}
-                  />
-                ),
-              )}
-            </div>
-          )}
-        </div>
-        {index === last && catalog ? (
-          <button
-            type="button"
-            className="gal-step"
-            aria-label="Back to the entrance"
-            onClick={() => goTo(0)}
-          >
-            <span className="gal-step-label">Entrance</span>
-            <span aria-hidden="true">↻</span>
-          </button>
-        ) : index === last && piece && publication.id !== PREVIEW_ID ? (
-          <IssueSubscription />
-        ) : (
-          <button
-            className="gal-step"
-            type="button"
-            aria-label="Next work"
-            disabled={index === last}
-            onClick={() => step(1)}
-          >
-            <span className="gal-step-label">Next</span>
-            <span aria-hidden="true">→</span>
-          </button>
-        )}
-      </nav>
+        <button type="button" aria-pressed={still} disabled={forced} onClick={() => setStillMode(true)}>
+          Still
+        </button>
+      </div>
     </div>
   );
 }
 
+// The Dream rooms reader: the scenes revolve under the same controls as the Surreal
+// edition's book, so both issues are read the same way.
 export default function GalleryReader({
   publication,
 }: {
@@ -156,19 +45,67 @@ export default function GalleryReader({
     () => [{ publication, variant: 0 }, ...exhibitsFor(publication)],
     [publication],
   );
+  const piece = stops[index]?.piece;
+  const last = stops.length - 1;
   return (
-    <GalleryWalk stops={stops} index={index} turnPage={turnPage} goTo={goTo} step={step}>
-      {import.meta.env.DEV && publication.id === PREVIEW_ID && (
-        <Link className="micro-button" to="/preview">
-          Edit issue
+    <div className="sr-reader dream-reader">
+      <main className="gal-stage" aria-label={publication.caption}>
+        <ExhibitStage stops={stops} index={index} turnPage={turnPage} onStep={step} onJump={goTo} />
+      </main>
+      <div className="sr-chrome sr-top">
+        <Link to="/" className="sr-pill sr-back">
+          <span aria-hidden="true">←</span> All issues
         </Link>
-      )}
-      <IssueContents
-        pieces={publication.pieces}
-        currentIndex={index - 1}
-        onSelect={goToPiece}
-        onCover={() => goTo(0)}
-      />
-    </GalleryWalk>
+        <p className="sr-edition">
+          <Link to="/" aria-label="The New Journal, back to the home page">
+            The New Journal
+          </Link>
+        </p>
+        <div className="sr-actions reader-actions">
+          {import.meta.env.DEV && publication.id === PREVIEW_ID && (
+            <Link className="contents-trigger micro-button sr-pill" to="/preview">
+              Edit issue
+            </Link>
+          )}
+          <ReadingControls>
+            <StillRow />
+          </ReadingControls>
+          <IssueContents
+            pieces={publication.pieces}
+            currentIndex={index - 1}
+            onSelect={goToPiece}
+            onCover={() => goTo(0)}
+          />
+          <ShareButton
+            key={piece?.id ?? publication.id}
+            publication={publication}
+            piece={piece}
+            gallery={(publication.theme ?? "surreal") === "surreal"}
+          />
+        </div>
+      </div>
+      <nav className="sr-chrome sr-bottom" aria-label="Pages">
+        <button type="button" className="sr-round" aria-label="Previous page" disabled={index === 0} onClick={() => step(-1)}>
+          ←
+        </button>
+        <div className="sr-progress">
+          <span className="sr-position" aria-hidden="true">
+            {index === 0 ? "Cover" : `${index} / ${last}`}
+          </span>
+          <span className="sr-stars" aria-hidden="true">
+            {stops.length <= 24 &&
+              stops.map((stop, i) => (
+                <i key={stop.piece?.id ?? "cover"} className={i === index ? "is-on" : i < index ? "is-past" : ""} />
+              ))}
+          </span>
+          <span className="sr-now" aria-live="polite" aria-atomic="true">{piece?.title ?? publication.caption}</span>
+        </div>
+        {piece && index === last && publication.id !== PREVIEW_ID ? <IssueSubscription /> : (
+          <button type="button" className="sr-round" aria-label="Next page" disabled={index === last} onClick={() => step(1)}>
+            →
+          </button>
+        )}
+      </nav>
+    </div>
   );
 }

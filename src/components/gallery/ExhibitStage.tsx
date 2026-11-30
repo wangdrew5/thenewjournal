@@ -1,11 +1,12 @@
 import {
+  type CSSProperties,
+  type ReactNode,
   type PointerEvent,
   useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import {
   createStageMotion,
@@ -18,22 +19,17 @@ import type { Piece } from "../../data/publications";
 import { verseLine, songCredit } from "../../lib/verse";
 import { useCurrentSong } from "../../lib/useSongAudio";
 import { wallPreview } from "../../lib/wallPreview";
-import { CONTROLS } from "../../lib/useIssueNav";
+import { CONTROLS, pad } from "../../lib/useIssueNav";
 import SongPlayer from "../pieces/SongPlayer";
+import Signature from "../pieces/Signature";
 import FilmEmbed from "../pieces/FilmEmbed";
 import { embeddedId } from "../../lib/film";
 import { issueName } from "../../lib/issueLabel";
-import { partnerById } from "../../data/partners";
+import { partnerById, partnerLogoUrl } from "../../data/partners";
 import { Link } from "react-router-dom";
+import { useStillMode } from "../../lib/stillMode";
 import "./exhibits.css";
 
-const rooms: Record<Room, string> = {
-  entrance: "Entrance",
-  poem: "Reading room",
-  art: "Art gallery",
-  film: "Screening room",
-  song: "Listening room",
-};
 const mediums: Record<Piece["type"], string> = {
   poem: "writing",
   art: "art",
@@ -41,20 +37,11 @@ const mediums: Record<Piece["type"], string> = {
   song: "song",
 };
 const wrap = (n: number, length: number) => ((n % length) + length) % length;
-const motionQuery = "(prefers-reduced-motion: reduce)";
-function subscribeMotion(onChange: () => void) {
-  const query = window.matchMedia(motionQuery);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-function devicePrefersStill() {
-  return window.matchMedia(motionQuery).matches;
-}
-const stillKey = "tnj-gallery-still";
 
-function Lines({ lines }: { lines: string[] }) {
+// The same markup and type as the Surreal edition's pages.
+function Lines({ lines, dropCap = false }: { lines: string[]; dropCap?: boolean }) {
   return (
-    <div className="ex-lines">
+    <div className={`sr-poem ${dropCap ? "has-dropcap" : ""}`}>
       {lines.map((line, i) => (
         <p key={i}>{verseLine(line)}</p>
       ))}
@@ -91,11 +78,16 @@ function Film({
 function Installation({
   stop,
   live,
+  number,
+  last,
   onEnter,
   onJump,
 }: {
   stop: Exhibit;
   live: boolean;
+  /** This work's page number in the issue, as on the Surreal edition's pages. */
+  number: number;
+  last: boolean;
   onEnter: () => void;
   onJump?: (index: number) => void;
 }) {
@@ -144,7 +136,7 @@ function Installation({
           {(stop.catalogSize ?? publication.pieces.length) === 1
             ? "work"
             : "works"}{" "}
-          in the exhibition
+          {stop.catalogSize ? "in the exhibition" : "in this issue"}
           {publication.id === "comedy-example" &&
             " · A fictional comedy example"}
         </p>
@@ -164,47 +156,62 @@ function Installation({
           </ul>
         )}
         <button className="ex-enter" onClick={onEnter}>
-          Begin the exhibition <span aria-hidden="true">→</span>
+          {stop.catalogSize ? "Begin the exhibition" : "Step inside"} <span aria-hidden="true">→</span>
         </button>
       </div>
     );
-  const story = stop.set && (
-    <p className="ex-story">
-      <span>{stop.set.story}</span>
-    </p>
-  );
   const partner = partnerById(piece.partner);
-  const title = (
-    <header className="ex-credit">
-      <p>{stop.set?.room ?? rooms[piece.type]}</p>
-      <h2>{piece.title}</h2>
-      <span>
-        {piece.type === "song"
-          ? "Produced by " + songCredit(piece.author)
-          : piece.author}
-      </span>
-      {partner && (
-        <Link className="ex-partner" to={`/partners#${partner.id}`}>
-          With {partner.name}
-        </Link>
-      )}
-    </header>
+  // Each work's words sit on a page of the Surreal edition's paper: its folio, the title
+  // and byline, the work, and its footer, with the same type, spacing and margins.
+  const paper = (content: ReactNode, label: string) => (
+    <div className="sr-paper ex-paper">
+      <header className="sr-folio">
+        <span>The New Journal</span>
+        <span>
+          {issueName(publication)} · {pad(number)}
+        </span>
+      </header>
+      <div className="sr-body ex-scroll" tabIndex={0} role="region" aria-label={label}>
+        {partner && (
+          // As on the Surreal edition's plates, the partner's logo heads the work and opens
+          // its write-up on Our partners.
+          <Link
+            className="ex-partner-tab"
+            to={`/partners#${partner.id}`}
+            aria-label={`With ${partner.name}: read about our partners`}
+            title="About our partners"
+            style={partner.logoScale ? ({ "--logo-scale": partner.logoScale } as CSSProperties) : undefined}
+          >
+            <img src={partnerLogoUrl(partner)} alt="" decoding="async" />
+          </Link>
+        )}
+        <h2 className="sr-title">{piece.title}</h2>
+        <p className="ex-byline">
+          {piece.type === "song" ? `produced by ${songCredit(piece.author)}` : `by ${piece.author}`}
+        </p>
+        {content}
+        {last && (
+          <div className="sr-fin">
+            <span aria-hidden="true">— fin —</span>
+            <div>
+              <button type="button" onClick={() => onJump?.(0)}>
+                Back to the cover
+              </button>
+              <Link to="/">All issues</Link>
+            </div>
+          </div>
+        )}
+      </div>
+      <footer className="sr-foot">
+        {piece.pageCreator && <span className="sr-credit">Page created by {piece.pageCreator}</span>}
+        <span className="sr-folio-no">{number}</span>
+      </footer>
+    </div>
   );
   if (piece.type === "poem")
     return (
       <article className="ex-writing">
-        <div className="ex-intro">
-          {title}
-          {story}
-        </div>
-        <div
-          className="ex-manuscript ex-scroll"
-          role="region"
-          tabIndex={0}
-          aria-label={piece.title + ", scroll to read"}
-        >
-          <Lines lines={piece.lines} />
-        </div>
+        {paper(<Lines lines={piece.lines} dropCap />, piece.title + ", scroll to read")}
       </article>
     );
   if (piece.type === "art")
@@ -221,24 +228,23 @@ function Installation({
             <span>Work forthcoming</span>
           )}
         </figure>
-        <div
-          className="ex-art-label ex-scroll"
-          role="region"
-          tabIndex={0}
-          aria-label={"Wall label for " + piece.title}
-        >
-          {title}
-          {piece.imageCaption && <p>{piece.imageCaption}</p>}
-          {piece.pageText && piece.pageText !== piece.imageCaption && (
-            <p>{piece.pageText}</p>
-          )}
-          {piece.editorNote &&
-            piece.editorNote !== piece.pageText &&
-            piece.editorNote !== piece.imageCaption && (
-              <p>{piece.editorNote}</p>
+        {paper(
+          <div className="sr-art-notes">
+            {(piece.pageText ?? piece.imageCaption) && (
+              <p className="sr-caption">{piece.pageText ?? piece.imageCaption}</p>
             )}
-          {story}
-        </div>
+            {piece.signatureSrc && (
+              <Signature className="sr-signature" src={piece.signatureSrc} alt={`Signature of ${piece.author}`} />
+            )}
+            {piece.editorNote && (
+              <blockquote>
+                <span>Editor’s note</span>
+                {piece.editorNote}
+              </blockquote>
+            )}
+          </div>,
+          "About " + piece.title,
+        )}
       </article>
     );
   if (piece.type === "film")
@@ -247,34 +253,28 @@ function Installation({
         <div className="ex-screen">
           <Film piece={piece} live={live} />
         </div>
-        <div className="ex-program ex-scroll">
-          {title}
-          {piece.logline && <p>{piece.logline}</p>}
-          {story}
-        </div>
+        {paper(
+          <div className="sr-film">{piece.logline && <p>{piece.logline}</p>}</div>,
+          "About " + piece.title,
+        )}
       </article>
     );
   return (
     <article className="ex-listening">
-      <div className="ex-intro">
-        {title}
-        {story}
-      </div>
-      <div className="ex-console">
-        <SongPlayer song={piece} live={live} tone="dark" />
-        {piece.transcript.length ? (
-          <div
-            className="ex-scroll ex-lyrics"
-            tabIndex={0}
-            role="region"
-            aria-label={"Transcript of " + piece.title}
-          >
-            <Lines lines={piece.transcript} />
+      {paper(
+        <>
+          <SongPlayer song={piece} live={live} tone="light" />
+          <div className="sr-transcript ex-transcript">
+            <p className="sr-transcript-label">Transcript</p>
+            {piece.transcript.length ? (
+              <Lines lines={piece.transcript} />
+            ) : (
+              <p className="sr-transcript-empty">No transcript has been added for this song.</p>
+            )}
           </div>
-        ) : (
-          <p>No transcript has been added for this song.</p>
-        )}
-      </div>
+        </>,
+        "Transcript of " + piece.title + ", scroll to read",
+      )}
     </article>
   );
 }
@@ -299,19 +299,7 @@ export default function ExhibitStage({
   const theatre = useRef<Theatre | null>(null);
   const axis = useRef<HTMLDivElement>(null);
   const view = useRef(hallView(1, 1));
-  const prefersStill = useSyncExternalStore(
-    subscribeMotion,
-    devicePrefersStill,
-    () => true,
-  );
-  const [manualStill, setManualStill] = useState(() => {
-    try {
-      return window.localStorage.getItem(stillKey) === "on";
-    } catch {
-      return false;
-    }
-  });
-  const still = prefersStill || manualStill;
+  const { still } = useStillMode();
   const [ready, setReady] = useState(false);
   const animate = !still;
   const [location, setLocation] = useState({
@@ -373,14 +361,13 @@ export default function ExhibitStage({
     slot: s.slot,
     room: s.stop?.piece?.type ?? ("entrance" as Room),
     variant: s.stop?.variant ?? 0,
-    set: s.stop?.set?.set,
   }));
   const layoutRef = useRef(layout);
   useLayoutEffect(() => {
     layoutRef.current = layout;
   });
   const layoutKey = layout
-    .map((s) => s.position + s.room + s.variant + (s.set ?? ""))
+    .map((s) => s.position + s.room + s.variant)
     .join("-");
   useCurrentSong(stops[index]?.piece);
   // More steps are waiting: turn a little quicker, and straight on if they go the same way.
@@ -444,6 +431,7 @@ export default function ExhibitStage({
   // Things in the room give to the cursor, unless the visitor asked for stillness.
   useEffect(() => {
     theatre.current?.setTouch(ready && animate);
+    theatre.current?.setAmbient(ready && animate);
   }, [ready, animate]);
   const brush = useRef<{ x: number; y: number; t: number } | null>(null);
   /** The cursor is over the room itself, not over a work, its label or a control. */
@@ -563,7 +551,7 @@ export default function ExhibitStage({
           e.button !== 0 ||
           (e.target as Element).closest(CONTROLS + ", label") ||
           (e.pointerType === "mouse" &&
-            (e.target as Element).closest(".ex-scroll,.ex-credit"))
+            (e.target as Element).closest(".ex-scroll"))
         )
           return;
         swipe.current = {
@@ -649,7 +637,6 @@ export default function ExhibitStage({
                 className="ex-bay"
                 data-room={s.stop!.piece?.type ?? "entrance"}
                 data-threshold={s.stop!.threshold || undefined}
-                data-set={s.stop!.set?.set}
                 inert={!live}
                 aria-hidden={!live || undefined}
               >
@@ -661,6 +648,8 @@ export default function ExhibitStage({
                   }
                   stop={s.stop!}
                   live={live}
+                  number={s.position}
+                  last={s.position === stops.length - 1}
                   onEnter={() => onStep(1)}
                   onJump={onJump}
                 />
@@ -668,23 +657,6 @@ export default function ExhibitStage({
             );
           })}
       </div>
-      <label className="ex-still">
-        <input
-          type="checkbox"
-          checked={still}
-          disabled={prefersStill}
-          onChange={(e) => {
-            const enabled = e.currentTarget.checked;
-            setManualStill(enabled);
-            try {
-              window.localStorage.setItem(stillKey, enabled ? "on" : "off");
-            } catch {
-              /* Session preference still applies. */
-            }
-          }}
-        />
-        Still mode
-      </label>
     </div>
   );
 }

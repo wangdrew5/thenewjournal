@@ -25,6 +25,7 @@ import FilmEmbed from "../pieces/FilmEmbed";
 import { embeddedId } from "../../lib/film";
 import ReadingControls from "./ReadingControls";
 import ShareButton from "../pieces/ShareButton";
+import Signature from "../pieces/Signature";
 import { useCurrentSong } from "../../lib/useSongAudio";
 import DreamScape, { DreamScene } from "./DreamScape";
 import { SCENE_COUNT } from "./scenes";
@@ -281,7 +282,7 @@ function TextFace({
               <p className="sr-caption">{piece.pageText ?? piece.imageCaption}</p>
             )}
             {piece.signatureSrc && (
-              <img className="sr-signature" src={piece.signatureSrc} alt={`Signature of ${piece.author}`} />
+              <Signature className="sr-signature" src={piece.signatureSrc} alt={`Signature of ${piece.author}`} />
             )}
             {piece.editorNote && (
               <blockquote>

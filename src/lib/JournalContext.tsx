@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useReducer, type ReactNode } from "react";
 import { JournalContext } from "./useJournal";
 import { comedyExample } from "../data/comedyExample";
-import { publishedIssues } from "../data/publishedIssues";
+import { publishedIssues, withDraft } from "../data/publishedIssues";
 import {
   parsePreviewDraft,
-  previewPublication,
   PREVIEW_KEY,
   type PreviewDraft,
   type PreviewPiece,
@@ -61,11 +60,7 @@ function useJournalState() {
     };
   }, [draft]);
   const publications = useMemo(
-    () =>
-      [
-        ...[...publishedIssues, comedyExample].filter((publication) => !publication.hidden),
-        ...(draft ? [previewPublication(draft)] : []),
-      ],
+    () => withDraft([...publishedIssues, comedyExample].filter((publication) => !publication.hidden), draft),
     [draft],
   );
   function updateDraft(update: Partial<PreviewDraft>) {

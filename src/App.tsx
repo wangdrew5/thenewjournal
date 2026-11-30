@@ -11,6 +11,7 @@ import PageHead from "./components/PageHead";
 import NavBar from "./components/NavBar";
 import GlowField from "./components/GlowField";
 import TableScene from "./components/table/TableScene";
+import GalleryWall from "./components/gallerywall/GalleryWall";
 import Home from "./pages/Home";
 import About from "./pages/About";
 import Partners from "./pages/Partners";
@@ -40,7 +41,8 @@ function Backdrop() {
     else delete document.documentElement.dataset.page;
   }, [table, pathname]);
   if (table) return <TableScene />;
-  if (pathname.startsWith("/publication/") || pathname === "/gallery") return null;
+  if (pathname === "/gallery") return <GalleryWall />;
+  if (pathname.startsWith("/publication/")) return null;
   return <GlowField />;
 }
 

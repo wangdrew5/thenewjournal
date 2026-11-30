@@ -6,8 +6,8 @@ import GalleryReader from "../components/gallery/GalleryReader";
 import { SongAudioProvider } from "../lib/SongAudioProvider";
 
 // Each issue theme has its own reading engine: the Surreal edition is a
-// page-flip book over dreamscapes, the Gallery edition a set of rooms
-// on a revolving stage.
+// page-flip book over dreamscapes; the Dream rooms and Gallery editions are
+// rooms on a revolving stage.
 export default function PublicationViewer() {
   const { pubId, slug } = useParams();
   const [query] = useSearchParams();
@@ -23,7 +23,7 @@ export default function PublicationViewer() {
   // One audio player per visit to an issue; leaving the issue stops any song.
   return (
     <SongAudioProvider key={publication.id}>
-      {publication.theme === "museum" || query.get("view") === "gallery" ? (
+      {publication.theme === "dream" || publication.theme === "museum" || query.get("view") === "gallery" ? (
         <GalleryReader publication={publication} />
       ) : (
         <SurrealReader publication={publication} />

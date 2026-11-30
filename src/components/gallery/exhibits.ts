@@ -1,5 +1,4 @@
 import type { Piece, Publication } from "../../data/publications";
-import { exhibitSets, type ExhibitSet } from "./exhibitSets";
 
 export type Room = Piece["type"] | "entrance";
 export type Exhibit = {
@@ -7,8 +6,6 @@ export type Exhibit = {
   piece?: Piece;
   catalogSize?: number;
   variant: number;
-  /** A room made for this work, when it has one. */
-  set?: ExhibitSet;
   /** In the full gallery, the wall that opens one issue's works. */
   threshold?: boolean;
   /** At the full gallery's entrance: each issue, and the stop where its wall stands. */
@@ -20,6 +17,5 @@ export function exhibitsFor(publication: Publication): Exhibit[] {
     publication,
     piece,
     variant: counts[piece.type]++ % 2,
-    set: exhibitSets[piece.id],
   }));
 }

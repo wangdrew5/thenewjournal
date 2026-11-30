@@ -67,6 +67,21 @@ export default function NavBar() {
     window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);
   }, []);
+  // Pages that sit below the header (a work opened in the Gallery) read its height here.
+  const shown = !pathname.startsWith("/publication/");
+  useEffect(() => {
+    const el = header.current;
+    if (!shown || !el) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty("--site-header", `${el.offsetHeight}px`);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--site-header");
+    };
+  }, [shown]);
   useEffect(() => {
     if (!menuOpen) return;
     header.current?.querySelector<HTMLAnchorElement>(".site-nav-links a")?.focus();
@@ -87,7 +102,7 @@ export default function NavBar() {
     };
   }, [menuOpen]);
   // Issues are immersive: each reader brings its own minimal chrome.
-  if (pathname.startsWith("/publication/") || pathname.replace(/\/$/, "") === "/gallery") return null;
+  if (!shown) return null;
   return (
     <header
       ref={header}

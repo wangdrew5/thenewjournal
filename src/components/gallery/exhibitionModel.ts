@@ -1,21 +1,15 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Room } from "./exhibits";
-import type { SetId } from "./exhibitSets";
-import { buildSet, createSetTextures, type Kit } from "./setBuilders";
+import { buildScene, createDreamTextures, type Drift, type Kit } from "./dreamScenes";
 import { halfFov, hallView } from "./hallCamera";
-import { gives, Touchable, type Give } from "./touch";
+import { Touchable, type Give } from "./touch";
+
+type Floater = { holder: THREE.Group; motion: Drift; base: THREE.Vector3 };
 
 const distance = 6;
 const floor = -2.05;
 const ceiling = 2.65;
-const palettes = {
-  entrance: ["#23483c", "#477363", "#6a5946"],
-  poem: ["#263f58", "#557a99", "#4b5660"],
-  art: ["#995939", "#d99562", "#9d8469"],
-  film: ["#30202b", "#693a48", "#34212a"],
-  song: ["#364740", "#6b7659", "#755137"],
-} satisfies Record<Room, string[]>;
 
 // A plaster finish with localized pools of wall light. All architecture and furniture
 // are meshes. These small material maps carry only surface grain and light falloff.
@@ -119,10 +113,11 @@ export function createTheatre(canvas: HTMLCanvasElement) {
       extent: 0,
       shadowDirty: true,
       touches: [] as Touchable[],
+      floaters: [] as Floater[],
     };
   }
   const slots = Array.from({ length: 5 }, makeSet);
-  type PlacedRoom = { position: number; slot: number; room: Room; variant: number; set?: SetId };
+  type PlacedRoom = { position: number; slot: number; room: Room; variant: number };
   let neighbours: PlacedRoom[] = [];
   const materials = new Map<string, THREE.MeshStandardMaterial>();
   function paint(color: string, map?: THREE.Texture) {
@@ -138,26 +133,14 @@ export function createTheatre(canvas: HTMLCanvasElement) {
       );
     return materials.get(key)!;
   }
-  const glass = paint("#8aa8af");
-  glass.emissive.set("#486774");
-  glass.emissiveIntensity = 0.55;
-  const maps = Object.fromEntries(
-    Object.entries(palettes).map(([kind, colors]) => [
-      kind,
-      finish(colors[0], colors[1]),
-    ]),
-  );
   const timber = finish("#553220", "#bc8756", true);
   const wood = paint("#fff4dc", timber),
     brass = paint("#bb9963"),
     iron = paint("#252b2c");
   const stone = paint("#ab9d88"),
     floorLine = paint("#413b36"),
-    pilaster = paint("#c9a98a", timber);
-  const bulb = paint("#f6dfb2");
-  bulb.emissive.set("#ffcf8d");
-  bulb.emissiveIntensity = 0.8;
-  const setTextures = createSetTextures();
+    column = paint("#e4dcea");
+  const dreamTextures = createDreamTextures();
   const glows = new Map<string, THREE.MeshStandardMaterial>();
   function glow(color: string, strength = 1) {
     const key = color + strength;
@@ -192,9 +175,7 @@ export function createTheatre(canvas: HTMLCanvasElement) {
   const cone = new THREE.CylinderGeometry(0.18, 0.5, 1, 24);
   const box = new THREE.BoxGeometry(),
     round = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
-  const sphere = new THREE.SphereGeometry(0.5, 20, 12),
-    ring = new THREE.TorusGeometry(0.42, 0.065, 10, 42);
-  const arch = new THREE.TorusGeometry(1, 0.035, 10, 64, Math.PI);
+  const sphere = new THREE.SphereGeometry(0.5, 20, 12);
   const shadeCanvas = document.createElement("canvas");
   shadeCanvas.width = shadeCanvas.height = 96;
   const sc = shadeCanvas.getContext("2d")!;
@@ -223,12 +204,13 @@ export function createTheatre(canvas: HTMLCanvasElement) {
   }
   // Invisible stand-ins that catch the cursor for things too small to aim at.
   const reach = new THREE.MeshBasicMaterial({ visible: false });
-  function build(slot: number, room: Room, variant: number, set?: SetId) {
+  function build(slot: number, room: Room, variant: number) {
     const set_ = slots[slot];
     const { group } = set_;
     set_.extent = view.wallAngle / 2;
     slots[slot].shadowDirty = true;
     slots[slot].touches = [];
+    slots[slot].floaters = [];
     clear(group);
     type Batches = Map<THREE.Material, THREE.BufferGeometry[]>;
     const batches: Batches = new Map();
@@ -238,6 +220,7 @@ export function createTheatre(canvas: HTMLCanvasElement) {
     let into = batches;
     let pivot: THREE.Vector3 | null = null;
     const loose: { holder: THREE.Group; parts: Batches; touch: Touchable }[] = [];
+    const floaters: { holder: THREE.Group; parts: Batches; motion: Drift; base: THREE.Vector3 }[] = [];
     // Bake each prop into its room once. Many seats or slats cost one draw per material.
     const matrix = new THREE.Matrix4(),
       rot = new THREE.Quaternion(),
@@ -313,19 +296,10 @@ export function createTheatre(canvas: HTMLCanvasElement) {
       loose.push({ holder, parts: own, touch: touchable });
       return touchable;
     }
-    const wall = paint(variant ? "#e6dfd4" : "#ffffff", maps[room]);
-    const deck =
-      room === "song" || room === "entrance"
-        ? paint(room === "song" ? "#c1a082" : "#a29b82", timber)
-        : paint(palettes[room][2]);
-    const side = variant ? -1 : 1;
     const edge = Math.min(4.1, Math.max(1.19, 2.11 * aspect));
     const narrow = aspect < 1;
     const back = -distance - 0.18;
     const shellWidth = Math.max(14, 6.3 * aspect + 2);
-    const portalX = side * (narrow ? edge + 0.18 : edge);
-    const portalRadius = narrow ? 0.6 : 0.84;
-    const springLine = 0.65;
     const flat = new Set<THREE.Material>();
     set_.lamp.color.set(0xffedd7);
     set_.lamp.intensity = 23;
@@ -335,543 +309,87 @@ export function createTheatre(canvas: HTMLCanvasElement) {
     set_.hemi.color.set(0xfff4e4);
     set_.hemi.groundColor.set(0xa59d96);
     set_.hemi.intensity = 1.55;
-    // Both walls put their half of the post at the same point and orientation.
+    // Pale columns stand where two scenes meet, both scenes drawing their half of each.
     const halfAngle = view.wallAngle / 2;
     const cornerX = -back * Math.tan(halfAngle);
     for (const sign of [-1, 1]) {
       const x = sign * cornerX;
       const yaw = -sign * halfAngle;
-      surface(box, pilaster, x, (ceiling + floor) / 2, back, 0.4, ceiling - floor, 0.4, 0, yaw);
-      for (const y of [floor + 0.2, ceiling - 0.24])
-        surface(box, brass, x, y, back, 0.46, 0.05, 0.46, 0, yaw);
-      surface(box, pilaster, x, floor + 0.1, back, 0.5, 0.2, 0.5, 0, yaw);
+      surface(round, column, x, (ceiling + floor) / 2 + 0.6, back, 0.42, ceiling - floor + 1.2, 0.42, 0, yaw);
+      for (const y of [floor + 0.22, ceiling + 0.9])
+        surface(box, brass, x, y, back, 0.5, 0.06, 0.5, 0, yaw);
+      surface(box, column, x, floor + 0.1, back, 0.56, 0.2, 0.56, 0, yaw);
     }
-    if (set) {
-      const kit: Kit = {
-        shape,
-        surface,
-        paint,
-        glow,
-        basic,
-        flat: (...mats) => mats.forEach((m) => flat.add(m)),
-        touch,
-        hang: (t) => {
-          t.carry = { offset: new THREE.Vector3(), light: set_.lamp };
-        },
-        tex: setTextures.tex,
-        geo: { box, round, sphere, patch, cone },
-        mats: { wood, brass, iron, stone, shade, floorLine, timber },
-        dims: {
-          floor,
-          ceiling,
-          back,
-          edge,
-          narrow,
-          shellWidth,
-          cornerX,
-          view: (z) => -z * Math.tan(halfFov(aspect)),
-        },
-        lights({ lamp, key, hemi }) {
-          if (lamp) {
-            set_.lamp.color.set(lamp[0]);
-            set_.lamp.intensity = lamp[1];
-            if (lamp[2]) set_.lamp.position.set(...lamp[2]);
-          }
-          if (key) {
-            set_.light.color.set(key[0]);
-            set_.light.intensity = key[1];
-          }
-          if (hemi) {
-            set_.hemi.color.set(hemi[0]);
-            set_.hemi.groundColor.set(hemi[1]);
-            set_.hemi.intensity = hemi[2];
-          }
-        },
-      };
-      buildSet(set, kit);
-      flat.add(shade);
-    } else {
-    if (room === "art") {
-      // The opening passes through the wall and into a second, daylit bay.
-      const outline = new THREE.Shape();
-      outline.moveTo(-shellWidth / 2, floor);
-      outline.lineTo(portalX - portalRadius, floor);
-      outline.lineTo(portalX - portalRadius, springLine);
-      outline.absarc(portalX, springLine, portalRadius, Math.PI, 0, true);
-      outline.lineTo(portalX + portalRadius, floor);
-      outline.lineTo(shellWidth / 2, floor);
-      outline.lineTo(shellWidth / 2, ceiling);
-      outline.lineTo(-shellWidth / 2, ceiling);
-      outline.closePath();
-      const portal = new THREE.ExtrudeGeometry(outline, {
-        depth: 0.26,
-        bevelEnabled: false,
-        curveSegments: 24,
-      });
-      const vertices = portal.attributes.position;
-      for (let i = 0; i < vertices.count; i++)
-        portal.attributes.uv.setXY(
-          i,
-          vertices.getX(i) / shellWidth + 0.5,
-          (vertices.getY(i) - floor) / (ceiling - floor),
-        );
-      portal.setIndex(Array.from({ length: vertices.count }, (_, i) => i));
-      surface(portal, wall, 0, 0, back - 0.18, 1, 1, 1);
-      portal.dispose();
-      const plaster = paint("#d2b398");
-      surface(box, plaster, portalX, 0.22, back - 2.7, 3.6, 4.8, 0.12);
-      for (const s of [-1, 1])
-        surface(
-          box,
-          plaster,
-          portalX + s * (portalRadius + 0.16),
-          0.15,
-          back - 1.4,
-          0.15,
-          4.55,
-          2.82,
-        );
-      surface(
-        box,
-        stone,
-        portalX,
-        floor + 0.1,
-        back - 1.1,
-        2 * portalRadius,
-        0.2,
-        2.45,
-      );
-      surface(
-        box,
-        brass,
-        portalX,
-        floor + 0.21,
-        back - 2.2,
-        2 * portalRadius,
-        0.025,
-        0.1,
-      );
-    } else {
-      surface(
-        box,
-        wall,
-        0,
-        (ceiling + floor) / 2,
+    const kit: Kit = {
+      shape,
+      surface,
+      paint,
+      glow,
+      basic,
+      flat: (...mats) => mats.forEach((m) => flat.add(m)),
+      touch,
+      flow(texture, u, v = 0) {
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.needsUpdate = true;
+        flows.set(texture, [u, v]);
+      },
+      pulse(material, amount, period) {
+        const glowing = material instanceof THREE.MeshStandardMaterial;
+        const base = pulses.get(material)?.base ?? (glowing ? material.emissiveIntensity : material.opacity);
+        pulses.set(material, { base, amount, period, glowing });
+      },
+      drift(at, parts, motion) {
+        const holder = new THREE.Group();
+        const centre = new THREE.Vector3(...at);
+        holder.position.copy(centre);
+        const own: Batches = new Map();
+        into = own;
+        pivot = centre;
+        parts();
+        into = batches;
+        pivot = null;
+        floaters.push({ holder, parts: own, motion, base: centre.clone() });
+      },
+      tex: dreamTextures.tex,
+      geo: { box, round, sphere, patch, cone },
+      mats: { wood, brass, iron, stone, shade, floorLine, timber },
+      dims: {
+        floor,
+        ceiling,
         back,
+        edge,
+        narrow,
         shellWidth,
-        ceiling - floor,
-        0.17,
-      );
-    }
-    const roof = paint(palettes[room][0]);
-    surface(box, deck, 0, floor - 0.065, -4, shellWidth, 0.13, 11);
-    surface(box, roof, 0, ceiling + 0.065, -4, shellWidth, 0.13, 11);
-    // Side returns and trim extend toward the visitor, enclosing each lit stage.
-    for (const sign of [-1, 1]) {
-      surface(box, wall, sign * (shellWidth / 2 - 0.1), 0.3, -3.8, 0.22, 4.7, 6);
-    }
-    if (room !== "art") {
-      surface(box, wood, 0, floor + 0.085, back + 0.12, shellWidth, 0.17, 0.1);
-      surface(box, brass, 0, floor + 0.18, back + 0.12, shellWidth, 0.018, 0.085);
-    }
-    // Use broad floor sections. Fine, closely spaced lines shimmer while moving.
-    if (room === "art" || room === "poem") {
-      for (const x of [-4.8, -2.4, 0, 2.4, 4.8])
-        surface(box, floorLine, x, floor + 0.004, -3.8, 0.014, 0.008, 7);
-      for (const z of [-4.8, -2.6])
-        surface(box, floorLine, 0, floor + 0.005, z, shellWidth, 0.008, 0.014);
-    }
-    function bench(x: number, z: number, w: number) {
-      shape(patch, shade, x, floor + 0.012, z, w * 1.37, 1.05, 1, -Math.PI / 2);
-      shape(box, wood, x, floor + 0.49, z, w, 0.13, 0.46);
-      for (const o of [-0.37, 0.37])
-        shape(box, iron, x + o * w, floor + 0.22, z, 0.09, 0.44, 0.33);
-    }
-    if (room === "entrance") {
-      const span = Math.min(3.9, edge * 0.93);
-      const domeBase = narrow ? -0.1 : -0.78;
-      shape(arch, brass, 0, domeBase, back + 0.16, span, 2.16, 1);
-      shape(arch, wood, 0, domeBase, back + 0.12, span + 0.14, 2.25, 1);
-      for (const s of [-1, 1]) {
-        shape(
-          box,
-          brass,
-          s * span,
-          (domeBase + floor) / 2,
-          back + 0.16,
-          0.045,
-          domeBase - floor,
-          0.07,
-        );
-        for (let i = 0; i < 7; i++)
-          shape(
-            box,
-            wood,
-            s * (span + 0.24 + i * 0.14),
-            0.17,
-            back + 0.12,
-            0.07,
-            4.45,
-            0.15,
-          );
-        const x = s * edge * (narrow ? 0.92 : 0.78),
-          z = -4.82;
-        shape(patch, shade, x, floor + 0.012, z, 1.64, 1.25, 1, -Math.PI / 2);
-        shape(box, stone, x, floor + 0.49, z, 0.63, 0.98, 0.64);
-        shape(box, brass, x, floor + 0.99, z, 0.67, 0.036, 0.68);
-        // The brass rings turn on their stones when brushed.
-        if (s === 1) {
-          touch(gives.spin, [x, floor + 1.51, z], () =>
-            shape(ring, brass, x, floor + 1.51, z, 0.92, 1.27, 0.9, 0, 0.25, -0.22),
-          );
-          shape(sphere, stone, x - 0.045, floor + 1.21, z, 0.35, 0.35, 0.35);
-        } else {
-          shape(sphere, stone, x, floor + 1.28, z, 0.58, 0.58, 0.58);
-          touch(gives.spin, [x, floor + 1.64, z], () =>
-            shape(ring, brass, x, floor + 1.64, z, 0.82, 0.82, 0.82, 0.36, -0.28, 0),
-          );
+        cornerX,
+        view: (z) => -z * Math.tan(halfFov(aspect)),
+      },
+      lights({ lamp, key, hemi }) {
+        if (lamp) {
+          set_.lamp.color.set(lamp[0]);
+          set_.lamp.intensity = lamp[1];
+          if (lamp[2]) set_.lamp.position.set(...lamp[2]);
         }
-      }
-    } else if (room === "poem") {
-      // A window seat sits opposite a recessed bookcase beneath the low beams.
-      const x = -(narrow ? edge + 0.5 : edge) * side;
-      const blueOak = paint("#344858"),
-        fabric = paint("#708087");
-      shape(box, blueOak, x, 0.53, back + 0.18, 1.94, 3.02, 0.3);
-      shape(box, glass, x, 0.81, back + 0.34, 1.76, 2.24, 0.05);
-      for (const dx of [-0.55, 0, 0.55])
-        shape(box, blueOak, x + dx, 0.81, back + 0.4, 0.046, 2.24, 0.065);
-      shape(box, blueOak, x, 0.98, back + 0.4, 1.76, 0.06, 0.065);
-      shape(box, wood, x, -0.38, back + 0.38, 2.1, 0.12, 0.68);
-      shape(box, blueOak, x, floor + 0.48, back + 0.52, 2.04, 0.96, 0.88);
-      shape(box, fabric, x, floor + 1.02, back + 0.56, 1.96, 0.13, 0.82);
-      const shelfX = (narrow ? edge + 0.29 : edge * 0.94) * side;
-      const shelfWidth = narrow ? 1.12 : 1.65;
-      shape(
-        box,
-        paint("#3b3733"),
-        shelfX,
-        0.08,
-        back + 0.14,
-        shelfWidth,
-        3.5,
-        0.2,
-      );
-      for (const s of [-1, 1])
-        shape(
-          box,
-          wood,
-          shelfX + (s * shelfWidth) / 2,
-          0.08,
-          back + 0.34,
-          0.09,
-          3.65,
-          0.56,
-        );
-      const bindings = [
-        "#8c6551",
-        "#596e70",
-        "#b19c75",
-        "#736750",
-        "#797687",
-        "#586556",
-      ].map((c) => paint(c));
-      for (let shelf = 0; shelf < 5; shelf++) {
-        const y = -1.66 + shelf * 0.69;
-        shape(box, wood, shelfX, y, back + 0.34, shelfWidth + 0.1, 0.075, 0.58);
-        const count = narrow ? 5 : 8;
-        for (let i = 0; i < count; i++) {
-          const h = 0.32 + ((i * 3 + shelf * 5) % 7) * 0.034;
-          shape(
-            box,
-            bindings[(i + shelf * 2) % bindings.length],
-            shelfX - shelfWidth * 0.43 + i * 0.177,
-            y + h / 2 + 0.042,
-            back + 0.39,
-            0.14,
-            h,
-            0.25,
-            0,
-            0.035 * (i % 3),
-            i === count - 1 ? -0.12 : 0,
-          );
+        if (key) {
+          set_.light.color.set(key[0]);
+          set_.light.intensity = key[1];
         }
-      }
-      for (const z of [-5.5, -3.85])
-        surface(box, blueOak, 0, ceiling - 0.42, z, shellWidth, 0.28, 0.28);
-      const lampX = x + side * 0.4;
-      touch(gives.pendant, [lampX, 2.23, back + 1.1], () => {
-        shape(round, brass, lampX, 1.91, back + 1.1, 0.035, 0.64, 0.035);
-        shape(sphere, paint("#bfab83"), lampX, 1.53, back + 1.1, 0.48, 0.22, 0.48);
-        shape(round, bulb, lampX, 1.44, back + 1.1, 0.36, 0.03, 0.36);
-      });
-    } else if (room === "art") {
-      const limestone = paint("#bdac94");
-      // Stepped stone footing and cross-light from the sawtooth roof.
-      shape(
-        arch,
-        limestone,
-        portalX,
-        springLine,
-        back + 0.12,
-        portalRadius,
-        portalRadius,
-        2.4,
-      );
-      for (const s of [-1, 1])
-        shape(
-          box,
-          limestone,
-          portalX + s * portalRadius,
-          (springLine + floor) / 2,
-          back + 0.12,
-          0.065,
-          springLine - floor,
-          0.16,
-        );
-      for (const z of [-5.55, -4.1, -2.7]) {
-        surface(box, limestone, 0, 2.11, z, shellWidth, 0.14, 0.2);
-        surface(box, glass, 0, 2.31, z - 0.29, shellWidth, 0.08, 0.59, -0.44);
-      }
-      const benchX = -side * edge * 0.75;
-      shape(
-        box,
-        limestone,
-        benchX,
-        floor + 0.13,
-        -4.72,
-        narrow ? 1.1 : 2.65,
-        0.26,
-        0.9,
-      );
-      bench(benchX, -4.72, narrow ? 0.85 : 2.12);
-      shape(
-        box,
-        brass,
-        0,
-        1.73,
-        back + 0.14,
-        Math.min(edge * 1.5, 6.4),
-        0.025,
-        0.06,
-      );
-    } else if (room === "film") {
-      const velvet = paint("#7a2939");
-      for (const s of [-1, 1]) {
-        const curtain = new THREE.PlaneGeometry(2, 4.56, 54, 8);
-        const pts = curtain.attributes.position;
-        for (let i = 0; i < pts.count; i++) {
-          const x = pts.getX(i),
-            y = pts.getY(i);
-          pts.setZ(i, 0.14 * Math.cos(x * 19 + y * 0.15));
+        if (hemi) {
+          set_.hemi.color.set(hemi[0]);
+          set_.hemi.groundColor.set(hemi[1]);
+          set_.hemi.intensity = hemi[2];
         }
-        curtain.computeVertexNormals();
-        shape(curtain, velvet, s * (edge + 0.78), 0.26, back + 0.3, 1, 1, 1);
-        curtain.dispose();
-      }
-      // A raised apron, scalloped valance and a central aisle define the stage opening.
-      const stageWidth = Math.min(9.5, edge * 2.05 + 0.6);
-      const pelmet = new THREE.PlaneGeometry(stageWidth, 0.55, 96, 6);
-      const points = pelmet.attributes.position;
-      for (let i = 0; i < points.count; i++) {
-        const x = points.getX(i),
-          y = points.getY(i),
-          u = x / stageWidth + 0.5;
-        points.setY(
-          i,
-          y - (0.27 - y) * 0.5 * Math.abs(Math.sin(u * Math.PI * 3)),
-        );
-        points.setZ(i, 0.06 * Math.cos(u * Math.PI * 32));
-      }
-      pelmet.computeVertexNormals();
-      shape(pelmet, velvet, 0, 1.96, -5.55, 1, 1, 1);
-      pelmet.dispose();
-      shape(box, brass, 0, 2.2, -5.54, stageWidth + 0.22, 0.07, 0.14);
-      const apron = paint("#54342d");
-      shape(box, apron, 0, floor + 0.16, -5.4, stageWidth, 0.32, 1.5);
-      shape(box, brass, 0, floor + 0.3, -4.66, stageWidth, 0.035, 0.035);
-      for (const s of [-1, 1]) {
-        shape(
-          box,
-          apron,
-          s * (stageWidth / 2 + 0.1),
-          0.13,
-          -5.56,
-          0.2,
-          4.05,
-          0.57,
-        );
-        shape(
-          box,
-          brass,
-          s * (stageWidth / 2 + 0.1),
-          0.13,
-          -5.25,
-          0.055,
-          4.05,
-          0.06,
-        );
-      }
-      for (const z of [-4.15, -3.38]) {
-        for (let i = -4; i <= 4; i++) {
-          if (i === 0) continue;
-          const x = i * 0.68 + (z < -4 ? 0.1 : 0);
-          shape(box, iron, x, floor + 0.18, z, 0.14, 0.36, 0.3);
-          shape(box, velvet, x, floor + 0.42, z, 0.54, 0.12, 0.52);
-          shape(
-            box,
-            velvet,
-            x,
-            floor + 0.62,
-            z + 0.17,
-            0.55,
-            0.46,
-            0.13,
-            -0.12,
-          );
-          shape(sphere, velvet, x, floor + 0.83, z + 0.18, 0.55, 0.13, 0.145);
-          shape(box, wood, x + 0.285, floor + 0.57, z + 0.01, 0.055, 0.08, 0.4);
-        }
-      }
-    } else {
-      // An analogue control desk with tape reels and a suspended acoustic canopy.
-      const deskX = -(narrow ? 0.22 : edge * 0.44) * side;
-      const deskZ = narrow ? -4.72 : -4.55;
-      const boardWidth = narrow ? 1.32 : 2.15;
-      shape(box, wood, deskX, floor + 0.42, deskZ, boardWidth, 0.68, 0.66);
-      shape(
-        box,
-        iron,
-        deskX,
-        floor + 0.81,
-        deskZ,
-        boardWidth + 0.16,
-        0.13,
-        0.78,
-        -0.16,
-      );
-      const deckX = deskX - 0.22 * side;
-      shape(
-        box,
-        paint("#a89d85"),
-        deckX,
-        floor + 1.08,
-        deskZ - 0.14,
-        0.88,
-        0.59,
-        0.14,
-        -0.13,
-      );
-      for (const x of [-0.22, 0.22]) {
-        shape(
-          round,
-          iron,
-          deckX + x,
-          floor + 1.17,
-          deskZ - 0.03,
-          0.33,
-          0.05,
-          0.33,
-          Math.PI / 2,
-        );
-        shape(
-          round,
-          paint("#b9a78b"),
-          deckX + x,
-          floor + 1.17,
-          deskZ + 0.007,
-          0.28,
-          0.03,
-          0.28,
-          Math.PI / 2,
-        );
-        for (let i = 0; i < 3; i++) {
-          const angle = (i * Math.PI * 2) / 3;
-          shape(
-            round,
-            iron,
-            deckX + x + 0.075 * Math.cos(angle),
-            floor + 1.17 + 0.075 * Math.sin(angle),
-            deskZ + 0.027,
-            0.074,
-            0.018,
-            0.074,
-            Math.PI / 2,
-          );
-        }
-      }
-      const acoustic = paint("#605c4c");
-      for (const z of [-5.5, -4.65, -3.78]) {
-        shape(box, acoustic, 0, 2.04, z, edge * 1.68, 0.16, 0.46, 0, 0, 0.035);
-        for (const x of [-edge * 0.55, edge * 0.55])
-          shape(round, iron, x, 2.37, z, 0.024, 0.65, 0.024);
-      }
-      for (const s of [-1, 1]) {
-        for (let i = 0; i < 7; i++)
-          shape(
-            box,
-            wood,
-            s * (edge + 0.42 + i * 0.23),
-            0.19,
-            back + 0.14,
-            0.13,
-            4.42,
-            0.14,
-          );
-        const x = s * edge * (narrow ? 1 : 0.88),
-          z = -5.25;
-        shape(patch, shade, x, floor + 0.012, z, 1.4, 1.18, 1, -Math.PI / 2);
-        shape(box, wood, x, floor + 0.96, z, 0.66, 1.9, 0.56);
-        shape(box, iron, x, floor + 0.96, z + 0.29, 0.55, 1.73, 0.022);
-        for (const [y, diam] of [
-          [0.68, 0.44],
-          [1.34, 0.29],
-          [1.65, 0.12],
-        ]) {
-          shape(
-            round,
-            paint("#636154"),
-            x,
-            floor + y,
-            z + 0.32,
-            diam,
-            0.056,
-            diam,
-            Math.PI / 2,
-          );
-          shape(
-            round,
-            iron,
-            x,
-            floor + y,
-            z + 0.36,
-            diam * 0.78,
-            0.04,
-            diam * 0.78,
-            Math.PI / 2,
-          );
-          shape(
-            sphere,
-            paint("#393a3b"),
-            x,
-            floor + y,
-            z + 0.4,
-            diam * 0.33,
-            diam * 0.33,
-            0.08,
-          );
-        }
-      }
-    }
-      flat.add(wall).add(deck).add(shade).add(floorLine).add(bulb).add(roof);
-    }
-    function bake(into: THREE.Group, parts: Batches, bounded = false) {
+      },
+    };
+    buildScene(room, variant, kit);
+    flat.add(shade).add(column);
+    function bake(into: THREE.Group, parts: Batches, bounded = false, still = true) {
       for (const [mat, geos] of parts) {
         const merged = mergeGeometries(geos);
         if (merged) {
           const mesh = new THREE.Mesh(merged, bounded ? surfaceMaterial(mat) : mat);
           const unlit = mat instanceof THREE.MeshBasicMaterial;
-          mesh.castShadow = !flat.has(mat) && !unlit;
+          // Things that float cast no shadow, so drifting never asks for new shadows.
+          mesh.castShadow = still && !flat.has(mat) && !unlit;
           mesh.receiveShadow = mat !== shade && !unlit;
           into.add(mesh);
         }
@@ -888,16 +406,50 @@ export function createTheatre(canvas: HTMLCanvasElement) {
       touch.carry?.offset.copy(touch.carry.light.position).sub(touch.pivot);
       set_.touches.push(touch);
     }
+    for (const { holder, parts, motion, base } of floaters) {
+      bake(holder, parts, false, false);
+      group.add(holder);
+      set_.floaters.push({ holder, motion, base });
+    }
   }
   let current = 0;
   function aim(lean: number) {
     camera.rotation.y = -lean * view.wallAngle;
     camera.updateMatrixWorld();
   }
+  // ---- drift
+  let ambientOn = false;
+  const startedAt = performance.now();
+  // Shared by every scene that uses them, so they move once a frame wherever they appear.
+  const flows = new Map<THREE.Texture, [number, number]>();
+  const pulses = new Map<THREE.Material, { base: number; amount: number; period: number; glowing: boolean }>();
+  function float(now: number, still = false) {
+    const t = (now - startedAt) / 1000;
+    for (const [texture, [u, v]] of flows) texture.offset.set(still ? 0 : (u * t) % 1, still ? 0 : (v * t) % 1);
+    for (const [material, p] of pulses) {
+      const value = still ? p.base : p.base * (1 + p.amount * Math.sin((2 * Math.PI * t) / p.period));
+      if (p.glowing) (material as THREE.MeshStandardMaterial).emissiveIntensity = value;
+      else material.opacity = value;
+    }
+    for (const set of slots)
+      for (const { holder, motion: m, base } of set.floaters) {
+        const a = still ? 0 : (2 * Math.PI * t) / m.period + (m.phase ?? 0);
+        const span = m.span ?? 1;
+        // Held still, each rising thing rests where its phase puts it along the loop.
+        const climb = m.rise ? ((((still ? 0 : t * m.rise) + (m.phase ?? 0) * 0.37 * span) % span) + span) % span : 0;
+        holder.position.set(
+          base.x + (m.sway ?? 0) * Math.sin(a * 0.5),
+          base.y + climb + (m.bob ?? 0) * Math.sin(a),
+          base.z,
+        );
+        holder.rotation.set(0, (m.turn ?? 0) * Math.sin(a * 0.7) + (still ? 0 : (m.spin ?? 0) * t), (m.tilt ?? 0) * Math.sin(a * 0.9));
+      }
+  }
   function draw(turn: number) {
     current = turn;
     lastDraw = performance.now();
     if (touchOn) settle(lastDraw);
+    if (ambientOn) float(lastDraw);
     renderer.clear();
     // Keep projecting furniture crossing the corner, even at the two ends of
     // the turn. Only skip a room when everything in it is outside the view.
@@ -979,7 +531,9 @@ export function createTheatre(canvas: HTMLCanvasElement) {
       if (lastDraw < time) draw(current);
       else settle(performance.now());
     }
-    if (stirring || pointer) wake();
+    // Floating things move on their own: redraw about thirty times a second.
+    if (ambientOn && time - lastDraw > 30) draw(current);
+    if (stirring || pointer || ambientOn) wake();
   }
   return {
     resize(w: number, h: number) {
@@ -1002,15 +556,25 @@ export function createTheatre(canvas: HTMLCanvasElement) {
     },
     rooms(rooms: PlacedRoom[]) {
       neighbours = rooms;
-      for (const { slot, room, variant, set } of rooms) {
-        const key = room + variant + (set ?? "");
+      for (const { slot, room, variant } of rooms) {
+        const key = room + variant;
         if (slots[slot].key !== key) {
-          build(slot, room, variant, set);
+          build(slot, room, variant);
           slots[slot].key = key;
         }
       }
     },
     draw,
+    /** Let floating things drift, or hold them at rest. */
+    setAmbient(enabled: boolean) {
+      if (ambientOn === enabled) return;
+      ambientOn = enabled;
+      if (enabled) wake();
+      else {
+        float(0, true);
+        draw(current);
+      }
+    },
     /** Let things in the room give to the cursor, or keep them still. */
     setTouch(enabled: boolean) {
       if (touchOn === enabled) return;
@@ -1058,11 +622,10 @@ export function createTheatre(canvas: HTMLCanvasElement) {
       materials.forEach((m) => m.dispose());
       glows.forEach((m) => m.dispose());
       basics.forEach((m) => m.dispose());
-      setTextures.dispose();
+      dreamTextures.dispose();
       cone.dispose();
-      Object.values(maps).forEach((t) => t.dispose());
       timber.dispose();
-      for (const geo of [box, round, sphere, ring, arch, patch]) geo.dispose();
+      for (const geo of [box, round, sphere, patch]) geo.dispose();
       shade.dispose();
       shadowMap.dispose();
       slots.forEach((s) => s.light.shadow.dispose());

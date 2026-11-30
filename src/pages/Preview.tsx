@@ -25,6 +25,7 @@ import {
   type PreviewPiece,
 } from "../lib/preview";
 import type { PieceType } from "../data/publications";
+import { themeNames } from "../lib/magazine";
 import PoemView from "../components/pieces/PoemView";
 import ArtView from "../components/pieces/ArtView";
 import FilmView from "../components/pieces/FilmView";
@@ -404,7 +405,7 @@ export default function Preview() {
           </label>
           <fieldset className="preview-theme-picker">
             <legend>Issue design</legend>
-            {(["surreal", "museum"] as const).map((theme) => (
+            {(["surreal", "dream", "museum"] as const).map((theme) => (
               <label
                 key={theme}
                 className={`theme-choice theme-choice-${theme}`}
@@ -417,11 +418,13 @@ export default function Preview() {
                   onChange={() => journal.updateDraft({ theme })}
                 />
                 <span>
-                  {theme === "surreal" ? "Surreal" : "Gallery"}
+                  {themeNames[theme]}
                   <small>
                     {theme === "surreal"
                       ? "Dreamscapes · Page-flip magazine"
-                      : "White gallery walls · Carousel"}
+                      : theme === "dream"
+                        ? "Calm surreal rooms · Revolving stage"
+                        : "Gallery rooms · Revolving stage"}
                   </small>
                 </span>
               </label>
@@ -877,8 +880,10 @@ export default function Preview() {
           <section className="preview-publish" aria-labelledby="publish-heading">
             <h2 id="publish-heading">Publish to the site</h2>
             <p className="preview-help">
-              Publishing writes this issue into the project at
-              /publication/{targetId}. It goes online when you commit and push.
+              {published.has(targetId)
+                ? `You are editing the published issue at /publication/${targetId}. Publishing updates it in place; nothing is added as a new issue.`
+                : `Publishing writes this issue into the project at /publication/${targetId}.`}{" "}
+              It goes online when you commit and push.
             </p>
             <div className="preview-actions">
               <button
