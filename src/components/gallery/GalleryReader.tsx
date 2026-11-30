@@ -7,7 +7,6 @@ import { useFinishEnterOnMount } from "../../lib/enterTransition";
 import { setStillMode, useStillMode } from "../../lib/stillMode";
 import IssueContents from "../pieces/IssueContents";
 import ShareButton from "../pieces/ShareButton";
-import IssueSubscription from "../IssueSubscription";
 import ReadingControls from "../surreal/ReadingControls";
 import ExhibitStage from "./ExhibitStage";
 import { exhibitsFor } from "./exhibits";
@@ -100,11 +99,9 @@ export default function GalleryReader({
           </span>
           <span className="sr-now" aria-live="polite" aria-atomic="true">{piece?.title ?? publication.caption}</span>
         </div>
-        {piece && index === last && publication.id !== PREVIEW_ID ? <IssueSubscription /> : (
-          <button type="button" className="sr-round" aria-label="Next page" disabled={index === last} onClick={() => step(1)}>
-            →
-          </button>
-        )}
+        <button type="button" className="sr-round" aria-label="Next page" disabled={index === last} onClick={() => step(1)}>
+          →
+        </button>
       </nav>
     </div>
   );

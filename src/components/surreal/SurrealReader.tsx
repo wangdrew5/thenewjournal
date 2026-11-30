@@ -1,4 +1,3 @@
-import IssueSubscription from "../IssueSubscription";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -653,11 +652,9 @@ function SurrealBook({ publication }: { publication: Publication }) {
           </span>
           <span className="sr-now" aria-live="polite" aria-atomic="true">{piece?.title ?? publication.caption}</span>
         </div>
-        {piece && index === last && publication.id !== PREVIEW_ID ? <IssueSubscription /> : (
         <button type="button" className="sr-round" aria-label="Next page" disabled={index === last} onClick={event => step(1, event.detail !== 0)}>
           →
         </button>
-        )}
       </nav>
     </div>
   );
