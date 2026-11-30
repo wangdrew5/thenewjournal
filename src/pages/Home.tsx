@@ -6,7 +6,6 @@ import CoverTable from "../components/table/CoverTable";
 import { matchesPublished } from "../data/publishedIssues";
 import { PREVIEW_ID } from "../lib/preview";
 import { TableSignup } from "../components/EmailSignup";
-import IssueIndex from "../components/table/IssueIndex";
 
 export default function Home() {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -30,18 +29,7 @@ export default function Home() {
         </div>
       </motion.header>
       <CoverTable publications={magazines} showEmpty={publications.length === 0} />
-      {publications.length > 0 && (
-        <nav className="home-issue-index" aria-label="Issue contents">
-          {publications.map(publication => (
-            <details key={publication.id}>
-              <summary>Inside {publication.caption}<span className="contents-fold" aria-hidden="true" /></summary>
-              <IssueIndex publication={publication} />
-            </details>
-          ))}
-        </nav>
-      )}
       <div className="journal-colophon">
-        <Link className="home-gallery-link" to="/gallery/">Visit the gallery <span aria-hidden="true">→</span></Link>
         <TableSignup />
       </div>
       {import.meta.env.DEV && <motion.section className="journal-desk" aria-labelledby="try-heading" initial={{ opacity: reduced ? 1 : 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }}>

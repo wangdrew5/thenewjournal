@@ -35,70 +35,13 @@
 }
 .table-covers > .tc.is-lifted { transform: translateY(-5px) rotate(0deg); }
 .table-covers .tc-title { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.home-issue-index { width: min(100%, 42rem); margin: 0 auto clamp(20px, 3vw, 38px); }
-.home-issue-index details { border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
-.home-issue-index summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding-block: 8px;
-  font: 500 clamp(22px, 2vw, 28px)/1.2 "Cormorant Garamond", Georgia, serif;
-  cursor: pointer;
-  list-style: none;
-  overflow-wrap: anywhere;
-}
-.home-issue-index summary::-webkit-details-marker { display: none; }
-.home-issue-index .contents-fold { flex: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .home-issue-index summary:not(:focus-visible) .contents-fold {
-    transition: transform 180ms ease-out;
-  }
-  .home-issue-index details[open]:not(:has(summary:focus-visible)) .issue-index-list {
-    animation: unfold-index 160ms ease-out;
-  }
-}
-@keyframes unfold-index {
-  from { opacity: 0; transform: translateY(-3px); }
-}
-.issue-index-list { margin: 0; padding: 0; list-style: none; }
-.issue-index-list li + li { border-top: 1px solid color-mix(in srgb, currentColor 23%, transparent); }
-.issue-index-list a {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 9px;
-  min-height: 48px;
-  padding: 13px 0;
-  color: inherit;
-  touch-action: manipulation;
-}
-.index-folio, .index-medium {
-  font: 400 12px/1.4 "Lato", sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.index-medium { font-style: italic; }
-.index-work { display: grid; gap: 2px; overflow-wrap: anywhere; }
-.index-work strong { font: 600 clamp(20px, 1.68vw, 26px)/1.04 "Cormorant Garamond", Georgia, serif; }
-.index-work > span { font: 400 13px/1.35 "Lato", sans-serif; }
-.index-medium svg { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-left: 4px; }
-.issue-index-list a:active { background: color-mix(in srgb, currentColor 9%, transparent); }
-@media (hover: hover) and (pointer: fine) {
-  .issue-index-list a:hover .index-work strong, .home-issue-index summary:hover {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: .16em;
-  }
-}
 .journal-home .table-polaroid { width: clamp(65px, 8vw, 112px); top: 9%; right: -3%; }
 .journal-home .table-mug { top: 46%; right: -6%; width: clamp(90px, 10vw, 138px); }
 .journal-home .table-pencil { left: -3%; bottom: 18%; width: clamp(120px, 11vw, 170px); }
 .journal-home .table-cassette { left: -5%; right: auto; top: 20%; bottom: auto; width: clamp(80px, 8vw, 118px); }
-.journal-colophon { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-block-start: 1px solid color-mix(in srgb, currentColor 34%, transparent); padding-top: 10px; }
+.journal-colophon { display: flex; justify-content: flex-end; align-items: baseline; gap: 16px; padding-top: 10px; }
 .journal-colophon .table-signup { margin: 0; width: fit-content; max-width: 100%; }
 .journal-colophon .table-subscribe { margin-right: 0; font-size: 19px; }
-.journal-colophon .home-gallery-link { font: italic 500 21px/1.2 "Cormorant Garamond", Georgia, serif; }
 @media (max-width: 850px) {
   .table-covers { width: 92%; }
   .journal-home .table-spread .table-pencil { right: -18px; left: auto; width: 100px; bottom: 0; }
@@ -119,7 +62,6 @@
   .table-covers .tc-open svg { width: 10px; }
   .journal-home .table-spread { padding-block: 32px 36px; }
   .journal-home .table-spread .table-pencil { display: none; }
-  .issue-index-list a { padding: 11px 0; }
   .journal-colophon { flex-wrap: wrap; gap: 0 16px; }
   .journal-colophon .table-subscribe { padding-inline: 0; }
 }

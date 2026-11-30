@@ -881,18 +881,8 @@ body {
   }
 }
 
-.home-gallery-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 3px;
-  min-height: 44px;
-}
 .contents-fold { width: 9px; height: 9px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); margin-right: 5px; }
 details[open] .contents-fold { transform: rotate(225deg); }
-.home-gallery-link { width: fit-content; font-size: 14px; }
-.home-gallery-link:hover { text-decoration: underline; text-underline-offset: .25em; }
 
 .journal-mission {
   position: relative;
