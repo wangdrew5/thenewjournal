@@ -5,10 +5,8 @@ import { useJournal } from "../lib/useJournal";
 import CoverTable from "../components/table/CoverTable";
 import { matchesPublished } from "../data/publishedIssues";
 import { PREVIEW_ID } from "../lib/preview";
-import { mission } from "../lib/publicPages";
 import { TableSignup } from "../components/EmailSignup";
 import IssueIndex from "../components/table/IssueIndex";
-import ContinueReading from "../components/ContinueReading";
 
 export default function Home() {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -29,9 +27,7 @@ export default function Home() {
       >
         <div className="masthead-type">
           <h1>The <i>New</i> Journal<span aria-hidden="true">.</span></h1>
-          <p className="journal-mission">{mission}</p>
         </div>
-        <ContinueReading publications={publications} />
       </motion.header>
       <CoverTable publications={magazines} showEmpty={publications.length === 0} />
       {publications.length > 0 && (
