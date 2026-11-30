@@ -69,16 +69,18 @@ export default function EnterOverlay() {
           initial={{ clipPath: entering ? mask : FULL, opacity: 0 }}
           animate={{ clipPath: entering ? FULL : mask, opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.12 } }}
-          transition={{ clipPath: { duration: 0.28, ease: EASE }, opacity: { duration: 0.08 } }}
+          transition={{ clipPath: { duration: entering ? 0.4 : 0.28, ease: EASE }, opacity: { duration: 0.08 } }}
           onAnimationComplete={() => {
             if (entering) markGrown(current.sequence);
             else if (rect) finishTransition(current.sequence);
           }}
         >
+          {/* Opening an issue: the issue's colour grows from the cover with the journal's name. */}
+          {entering && <span className="enter-overlay-mark">The New Journal</span>}
           {current.kind === "return" && !rect && (
             <img src={current.art} alt="" className="enter-cover-full" />
           )}
-          {rect?.art && <CoverArt rect={rect} entering={entering} />}
+          {!entering && rect?.art && <CoverArt rect={rect} entering={false} />}
         </motion.div>
       )}
     </AnimatePresence>

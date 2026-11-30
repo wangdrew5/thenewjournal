@@ -1395,10 +1395,33 @@ body:has(dialog[open]) {
   pointer-events: none;
 }
 .enter-surreal {
-  background: radial-gradient(ellipse at 50% 70%, #344c61, #0c1f30 75%);
+  background: radial-gradient(ellipse at 50% 70%, #3f5f78, #0c1f30 70%);
 }
 .enter-museum {
   background: #f4f3ef;
+}
+.enter-overlay-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  animation: enter-mark 0.3s 0.12s forwards;
+}
+.enter-surreal .enter-overlay-mark {
+  color: #fbf3e6;
+  font: italic 500 30px "Cormorant Garamond", Georgia, serif;
+}
+.enter-museum .enter-overlay-mark {
+  color: #1b1b19;
+  font: 500 11px "Inter", sans-serif;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+@keyframes enter-mark {
+  to {
+    opacity: 1;
+  }
 }
 .enter-cover-full {
   width: 100%;
