@@ -1,12 +1,14 @@
 # The New Journal
 
-A React publication reader for writing, artwork, films, and songs by incarcerated youth. Issues are built and published with the dev-only editor; each published issue lives in `src/data/published/<id>.json`, with its images and audio under `public/published/<id>/`. Shared types are in `src/data/publications.ts`.
+A React publication reader for writing, artwork, films, and songs by incarcerated youth and adults. Issues are built and published with the dev-only editor; each published issue lives in `src/data/published/<id>.json`, with its images and audio under `public/published/<id>/`. Shared types are in `src/data/publications.ts`.
 
 [Shareable preview](https://the-new-journal-preview-oct02.defenestranator.chatgpt.site)
 
 ## Issue designs
 
-Each publication opens from its cover tile on the home page: the cover grows to fill the screen in that issue's palette and hands off to its own reader.
+The home page is a reading table. Select a book to open its reader, the photo for the gallery, or the cassette for a song. The two default covers are SVG illustrations in `src/assets/table/`. A custom cover still takes precedence.
+
+The bookmark on the table resumes the last work and scroll position on this device. Opening a direct link or selecting a piece from Contents starts at the beginning. The rule at the bottom of a page tracks reading progress. Select an artwork to enlarge it, then use Fit or Zoom in. Close or Escape returns to the same page.
 
 - **Surreal edition** (`theme: "surreal"`) — a two-page magazine over animated, hand-built SVG dreamscapes (`src/components/surreal/`). Pages turn with a 3D page flip around the spine; the backdrop crossfades to a new scene as you read and leans with the mouse. Phones get a single page that peels away.
 - **Dream rooms edition** (`theme: "dream"`) — calm, surreal places on a revolving stage built in Three.js (`src/components/gallery/`). Each kind of work has its own scene (`dreamScenes.ts`): writing in a library on a sea of clouds, artwork and stills in a gallery standing in still water, film in an open-air theatre under the moon, songs on a moonlit lake, and the issue's entrance at a door standing in the tide. Each step turns the camera toward the next scene in 0.84 seconds; neighbouring scenes meet at a pale column. Floating things (books, frames, lanterns, fireflies) drift slowly. Visitors can drag, swipe, or use the navigation controls. Still mode switches scenes immediately, holds everything at rest, and remembers the preference locally; the stage also honors the device's reduced-motion setting. Issue 02 uses this edition.
@@ -14,9 +16,7 @@ Each publication opens from its cover tile on the home page: the cover grows to 
 
 Both readers share URL-based page state (`src/lib/useIssueNav.ts`), so direct links, the contents dialog, arrow keys (plus Home/End), and bookmarks behave the same. The scenes and gallery sculpture are decorative brand artwork, never attributed to contributors.
 
-The home page opens on a procedural lake. Canvas draws the landscape, SVG draws the boat, and a WebGL2 fragment shader reflects the scenery in the water. A still drawing takes over when WebGL is unavailable or reduced motion is requested. The illustration is journal branding. The site share card is a screenshot of the scene.
-
-The main link opens the latest issue or resumes the last work saved in this browser. The issue index links directly to each piece. The **Gallery** page (`/gallery/`) filters by medium and lets readers move between works in that selection. Each work has a shareable address (`/gallery/?issue=…&work=…`). The editor’s desk appears in development.
+The home page displays the issue covers together on the reading table. Open a cover to read the issue. The **Gallery** page (`/gallery/`) shows every published work as a card on a dark wall; a card opens the work, and its address (`/gallery/?issue=…&work=…`) can be shared. The editor’s desk appears in development.
 
 ## Songs
 

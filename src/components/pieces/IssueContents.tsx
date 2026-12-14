@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { medium } from "../../lib/publicPages";
 import type { Piece } from "../../data/publications";
 interface Props {
   pieces: Piece[];
@@ -114,6 +115,7 @@ export default function IssueContents({
                   {String(i + 1).padStart(2, "0")}
                 </span>
                 <span className="dialog-piece-copy">
+                  <span className="contents-kind">{medium[piece.type]}</span>
                   <span className="font-display">{piece.title}</span>
                   {piece.type === "poem" && (
                     <span className="contents-preview">{piece.lines[0]}</span>

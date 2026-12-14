@@ -25,9 +25,9 @@ const PublicationViewer = lazy(() => import("./pages/PublicationViewer"));
 // The editor is a developer tool: it is only bundled and routed under `npm run dev`.
 const Preview = import.meta.env.DEV ? lazy(() => import("./pages/Preview")) : null;
 
-// About, Partners and the editor keep their writing desk.
+// The desktop and information pages share a table. The editor keeps its lanterns.
 // Issue readers bring their own full-screen backdrop, so neither is drawn there.
-const TABLE_PAGES = ["/about", "/partners", "/preview"];
+const TABLE_PAGES = ["/", "/about", "/partners", "/preview"];
 
 function Backdrop() {
   const pathname = useLocation().pathname.replace(/\/$/, "") || "/";
@@ -42,7 +42,7 @@ function Backdrop() {
   }, [table, pathname]);
   if (table) return <TableScene />;
   if (pathname === "/gallery") return <GalleryWall />;
-  if (pathname === "/" || pathname.startsWith("/publication/")) return null;
+  if (pathname.startsWith("/publication/")) return null;
   return <GlowField />;
 }
 

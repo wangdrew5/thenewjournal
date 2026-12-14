@@ -30,6 +30,8 @@ import { Link } from "react-router-dom";
 import { useReadingDepth } from "../../lib/useReadingDepth";
 import { useStillMode } from "../../lib/stillMode";
 import "./exhibits.css";
+import ArtworkDetail from "../pieces/ArtworkDetail";
+import PrinterMark from "../pieces/PrinterMark";
 
 const mediums: Record<Piece["type"], string> = {
   poem: "writing",
@@ -132,7 +134,7 @@ function Installation({
             alt={publication.coverAlt ?? ""}
           />
         )}
-        <p>The New Journal</p>
+        <p>{stop.catalogSize ? "The New Journal" : issueName(publication)}</p>
         <h1>{stop.catalogSize ? "Gallery" : publication.caption}</h1>
         <p>
           {stop.catalogSize ?? publication.pieces.length}{" "}
@@ -170,6 +172,7 @@ function Installation({
     <div ref={paperRef} className="sr-paper ex-paper">
       <header className="sr-folio">
         <span>The New Journal</span>
+        <PrinterMark letter />
         <span>
           {issueName(publication)} · {pad(number)}
         </span>
@@ -230,6 +233,7 @@ function Installation({
           ) : (
             <span>Work forthcoming</span>
           )}
+          {piece.imageSrc && live && <ArtworkDetail piece={piece} />}
         </figure>
         {paper(
           <div className="sr-art-notes">

@@ -53,6 +53,7 @@ export default function SongPlayer({
   return (
     <div
       className={`song-player is-${tone}`}
+      data-playing={s.playing || undefined}
       role="group"
       aria-label={`Audio player: ${song.title}`}
       aria-hidden={live ? undefined : true}

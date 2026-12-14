@@ -429,8 +429,18 @@ body:has(.gw-page) .site-header.is-scrolled {
 body:has(.gw-page), .gw-wall { background: #0b2330; }
 :root[data-mode="light"] body:has(.gw-page),
 :root[data-mode="light"] .gw-wall { background: #faf3e5; }
-body:has(.gw-page) .lake-header { background: color-mix(in srgb, var(--ground) 92%, transparent); }
-.gw-page { color: var(--type); }
+body:has(.gw-page) .site-header { background: color-mix(in srgb, var(--ground) 92%, transparent); }
+.gw-page, body:has(.gw-page) .site-header {
+  --book: "Cormorant Garamond", Georgia, serif;
+  --ground: #0b2330; --type: #fff2d8; --line: #fff2d833; --copper: #ffaf7c;
+  color: var(--type);
+}
+:root[data-mode="light"] :is(.gw-page,body:has(.gw-page) .site-header) {
+  --ground: #faf3e5; --type: #0d2937; --line: #193a4640; --copper: #923914;
+}
+body:has(.gw-page) .site-header :is(.nav-link,.social-link,.site-menu-toggle) {color: var(--type);filter:none}
+body:has(.gw-page) .site-header .site-nav-links.is-open {background:var(--ground)}
+body:has(.gw-page) .site-header .mode-toggle {display:flex}
 .gw-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-bottom: 26px; border-bottom: 1px solid var(--line); }
 .gw-heading h1 { font: 500 clamp(52px,7vw,94px)/1 var(--book); letter-spacing: -.055em; }
 .gw-filters { display: flex; flex-wrap: wrap; gap: 4px clamp(10px,2vw,28px); }

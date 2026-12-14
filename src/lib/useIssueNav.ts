@@ -54,7 +54,7 @@ export function useIssueNav(publication: Publication, { animateArrowKeys = false
       if (
         event.target instanceof HTMLElement &&
         event.target.closest(
-          "input, textarea, select, video, audio, dialog, [contenteditable], .song-player, .sr-read",
+          "input, textarea, select, video, audio, dialog, [contenteditable], .song-player, .sr-read:has([aria-expanded=true])",
         )
       )
         return;

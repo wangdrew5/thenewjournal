@@ -13,7 +13,7 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  min-height: 560px;
+  min-height: 0;
   overflow: hidden;
   color: #fbf3e6;
 }
@@ -351,30 +351,6 @@
   white-space: nowrap;
 }
 
-/* Contents dialog in the dream palette */
-.sr-reader .issue-dialog {
-  border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(14, 18, 30, 0.86);
-  backdrop-filter: blur(24px);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
-}
-.sr-reader .issue-dialog-heading {
-  background: #0e121e;
-}
-.sr-reader .issue-dialog h2 {
-  font: italic 500 34px var(--sr-serif);
-}
-.sr-reader .dialog-piece-copy .font-display {
-  font: italic 500 21px var(--sr-serif);
-}
-.sr-reader .dialog-piece:hover,
-.sr-reader .dialog-piece[aria-current] {
-  background: rgba(255, 255, 255, 0.06);
-}
-.sr-reader .dialog-selection {
-  color: #f3c99d;
-}
-
 /* ---------- Stage & book ---------- */
 .sr-stage {
   flex: 1;
@@ -384,11 +360,12 @@
   padding: 6px 16px;
 }
 .sr-book {
-  --pw: min(560px, 44vw, calc((100dvh - 220px) * 0.74));
+  --page-room: calc(100dvh - clamp(174px, 23dvh, 220px));
+  --pw: min(560px, 44vw, calc(var(--page-room) * 0.79));
   position: relative;
   display: flex;
   width: calc(var(--pw) * 2);
-  height: calc(var(--pw) / 0.74);
+  height: min(var(--page-room), calc(var(--pw) / 0.74));
   /* Flat on purpose: the leaf turns in its own 3D space and is painted above the
      pages by z-index. Sharing one 3D space made coplanar pages z-fight (flicker). */
   perspective: 2800px;
@@ -607,8 +584,7 @@
   overflow-y: auto;
   padding: clamp(16px, 3vh, 30px) 4px 26px 0;
   scrollbar-width: none;
-  mask-image: linear-gradient(180deg, #000 calc(100% - 30px), transparent);
-  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 30px), transparent);
+
   user-select: text;
   -webkit-user-select: text;
   cursor: auto;
@@ -1139,7 +1115,7 @@
   margin-bottom: 14px;
 }
 
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 520px) {
   .sr-top {
     grid-template-columns: auto 1fr;
     padding: 12px 14px 4px;
@@ -1167,7 +1143,7 @@
   }
 }
 /* ---------- Phones: tidier single pages (the single layout only exists below 900px) ---------- */
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 520px) {
   /* The band above the words grows with its title, so a long title or maker never runs
      up under the partner logo or out of sight on short screens. (Songs already work so.) */
   .sr-single:not(.is-art) .sr-single-plate {
@@ -1228,8 +1204,8 @@
   }
 }
 /* ---------- Phones on their side: the book fills the screen ----------
-   Touch screens only, so no computer window, however small, ever gets this. */
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+   Short windows also need room for the text and artwork side by side. */
+@media (orientation: landscape) and (max-height: 520px) {
   .sr-reader {
     min-height: 0;
   }
@@ -1497,7 +1473,7 @@ html[data-read-tone="night"] .sr-body::-webkit-scrollbar-thumb {
     display: none;
   }
 }
-@media (max-width: 899px) {
+@media (max-width: 899px), (max-height: 520px) {
   .sr-top {
     padding-top: calc(8px + env(safe-area-inset-top));
     padding-left: max(12px, env(safe-area-inset-left));
@@ -1592,7 +1568,7 @@ html[data-read-tone="night"] .sr-body::-webkit-scrollbar-thumb {
     display: none;
   }
 }
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+@media (orientation: landscape) and (max-height: 520px) {
   .sr-book.is-single {
     --pw: min(760px, calc(100vw - max(66px, env(safe-area-inset-left) + 56px) - max(66px, env(safe-area-inset-right) + 56px)));
     height: calc(100dvh - 74px - env(safe-area-inset-top) - env(safe-area-inset-bottom));

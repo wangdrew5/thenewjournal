@@ -1,3 +1,4 @@
+import CassetteArt from "../pieces/CassetteArt";
 import {
   useEffect,
   useLayoutEffect,
@@ -16,11 +17,11 @@ import {
   useEnterState,
 } from "../../lib/enterTransition";
 import { issueName } from "../../lib/issueLabel";
-import { readerPath, medium } from "../../lib/publicPages";
+import { readerPath } from "../../lib/publicPages";
 import { coverLook, themeNames } from "../../lib/magazine";
 // Printed stills from the reader’s Tide Door, Night Whale, and Clock Desert illustrations.
 import { coverArt } from "./coverArt";
-
+import clockDesert from "../../assets/table/clock-desert.webp";
 import IssueArtwork from "../magazine/IssueArtwork";
 import "./table.css";
 import "./issue-spread.css";
@@ -51,7 +52,7 @@ function Cover({ publication, featured }: { publication: Publication; featured: 
         <div className="tc-work">
           {publication.coverSrc ? <img src={publication.coverSrc} alt="" /> : <IssueArtwork />}
         </div>
-        <div className="tc-title">{publication.caption}</div>
+        <h2 className="tc-title">{publication.caption}</h2>
         <p className="tc-sub">The New Journal, {issueName(publication)}</p>
         <OpenRow label="Enter the gallery" />
       </>
@@ -65,7 +66,7 @@ function Cover({ publication, featured }: { publication: Publication; featured: 
         <span>The New Journal</span>
         <span>{issueName(publication, "No.")}</span>
       </div>
-      <div className="tc-title">{publication.caption}</div>
+      <h2 className="tc-title">{publication.caption}</h2>
       <OpenRow label="Open the magazine" />
     </>
   );
@@ -139,7 +140,67 @@ function TableCover({
   );
 }
 
+// A cup of coffee seen from above, left at the edge of the spread.
+function Mug() {
+  return (
+    <svg className="table-mug" viewBox="0 0 220 180" aria-hidden="true" focusable="false">
+      <defs>
+        <radialGradient id="mug-rim" cx="45%" cy="40%" r="60%">
+          <stop offset="0" stopColor="#fbf8f2" />
+          <stop offset="1" stopColor="#ddd5c8" />
+        </radialGradient>
+        <radialGradient id="mug-coffee" cx="40%" cy="38%" r="65%">
+          <stop offset="0" stopColor="#6b4022" />
+          <stop offset="0.7" stopColor="#3d2312" />
+          <stop offset="1" stopColor="#2a170b" />
+        </radialGradient>
+      </defs>
+      <path d="M150 74c34-6 52 6 52 22s-18 28-52 22" fill="none" stroke="#e8e1d6" strokeWidth="16" strokeLinecap="round" />
+      <circle cx="90" cy="90" r="78" fill="url(#mug-rim)" />
+      <circle cx="90" cy="90" r="64" fill="url(#mug-coffee)" />
+      <path d="M34 102 A58 58 0 0 1 103 34 A60 60 0 0 0 34 102" fill="#ffe6bd" opacity=".53" />
+      <g transform="rotate(-26 90 90)" fill="#fff3d4" opacity=".14"><path d="M56 45h23v24H56ZM83 45h20v24H83ZM56 73h23v21H56ZM83 73h20v21H83Z"/></g>
+      <g fill="#edc996" opacity=".55">{Array.from({length:36},(_,i)=><circle key={i} cx={90+59*Math.cos(i*.17)} cy={90+59*Math.sin(i*.17)} r={.5+(i*17%8)/4} />)}</g>
+      <circle cx="90" cy="90" r="64" fill="none" stroke="#c9a27a" strokeOpacity="0.35" strokeWidth="2" />
+    </svg>
+  );
+}
+
+// Things that stand for what is inside the issues: writing, art, and songs.
+function Polaroid() {
+  return (
+    <Link to="/gallery/" className="table-polaroid" aria-label="Visit the gallery">
+      <img src={clockDesert} className="table-polaroid-art" width={360} height={360} alt="" />
+      <span>Gallery <i aria-hidden="true">↗</i></span>
+    </Link>
+  );
+}
+
+function Cassette({ to, title }: {to: string; title: string}) {
+  return (
+    <Link to={to} className="table-cassette" aria-label={`Open the song ${title}`} title={`Open ${title}`}>
+      <CassetteArt label="Songs, side A" />
+    </Link>
+  );
+}
+
+function Pencil() {
+  return (
+    <svg className="table-pencil" viewBox="0 0 300 16" aria-hidden="true" focusable="false">
+      <path d="M0 8 22 2h232v12H22Z" fill="#d8b47a" />
+      <path d="M0 8l22-6v12Z" fill="#e9cfa4" />
+      <path d="M0 8l7-2v4Z" fill="#2b2622" />
+      <path d="M22 2h232v4H22Z" fill="#e6be6e" />
+      <path d="M22 10h232v4H22Z" fill="#b58a3f" />
+      <path d="M254 1h22v14h-22Z" fill="#b9b4a8" />
+      <path d="M276 1h22a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-22Z" fill="#d98d84" />
+    </svg>
+  );
+}
+
 export default function CoverTable({ publications, showEmpty }: { publications: Publication[]; showEmpty: boolean }) {
+  const record = publications.find(p => p.pieces.some(work => work.type === "song"));
+  const song = record?.pieces.find(work => work.type === "song");
   const transition = useEnterState();
   const returning = transition?.kind === "return" ? transition.id : null;
 
@@ -155,8 +216,8 @@ export default function CoverTable({ publications, showEmpty }: { publications: 
     const cover = covers.get(id);
     if (!cover) return finishReturn();
     const rect = cover.getBoundingClientRect();
-    if (rect.top < 90 || rect.bottom > window.innerHeight)
-      cover.scrollIntoView({ block: "center", behavior: "instant" });
+    if (rect.top < 0 || rect.bottom > window.innerHeight)
+      cover.scrollIntoView({ block: "nearest", behavior: "instant" });
     setReturnTarget(cover);
   }, [covers]);
   // Once the overlay has gone, set the copy back down on the table.
@@ -172,40 +233,30 @@ export default function CoverTable({ publications, showEmpty }: { publications: 
     arrived = true;
   }, []);
 
+  if (!publications.length && !showEmpty) return null;
   return (
-    <section id="issues" tabIndex={-1} className="cover-table" aria-labelledby="issues-heading">
-      <div className="issues-head">
-        <h2 id="issues-heading">All <i>issues</i></h2>
-        <Link to="/gallery/">Visit the gallery <span aria-hidden="true">↗</span></Link>
-      </div>
-      {showEmpty && <p>The first issue is on its way.</p>}
-      {publications.map((publication, index) => (
-        <article className="issue-spread" key={publication.id}>
-          <TableCover
-            publication={publication}
-            index={index}
-            lifted={lifted === publication.id}
-            onLift={setLifted}
-            covers={covers}
-            arriving={arriving && index === 0}
-          />
-          <div className="issue-index">
-            <p>{issueName(publication)} <span aria-hidden="true">/</span> {themeNames[publication.theme ?? "surreal"]} edition</p>
-            <h3><Link to={readerPath(publication)}>{publication.caption}</Link></h3>
-            <ol>
-              {publication.pieces.map(piece => (
-                <li key={piece.id}>
-                  <Link to={readerPath(publication, piece)}>
-                    <span>{medium[piece.type]}</span>
-                    <strong>{piece.title}</strong>
-                    <span aria-hidden="true">↗</span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
+    <section className="cover-table" aria-label="Issues">
+      <div className="table-spread">
+        <Polaroid />
+        <Mug />
+        {record && song && <Cassette to={readerPath(record, song)} title={song.title} />}
+        <Pencil />
+        {publications.length ? (
+          <div className="table-covers">
+            {publications.map((publication, index) => (
+              <TableCover
+                key={publication.id}
+                publication={publication}
+                index={index}
+                lifted={lifted === publication.id}
+                onLift={setLifted}
+                covers={covers}
+                arriving={arriving && index === 0}
+              />
+            ))}
           </div>
-        </article>
-      ))}
+        ) : <p className="table-note">The first issue is on its way.</p>}
+      </div>
     </section>
   );
 }

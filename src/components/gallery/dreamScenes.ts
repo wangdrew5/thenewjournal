@@ -155,8 +155,8 @@ export function createDreamTextures() {
         ctx.fillRect(0, 256, 1024, 256);
         const r = random(29);
         for (let i = 0; i < stars; i++) {
-          const y = r() ** 1.6 * 190;
-          ctx.globalAlpha = (0.35 + r() * 0.65) * (1 - y / 230);
+          const y = r() ** 1.6 * 232;
+          ctx.globalAlpha = (0.35 + r() * 0.65) * (1 - y / 260);
           ctx.fillStyle = "#fff8ea";
           const s = r() < 0.08 ? 1.6 : 0.9;
           ctx.fillRect(r() * 1024, y, s, s);
@@ -164,6 +164,31 @@ export function createDreamTextures() {
         ctx.globalAlpha = 1;
         return done(c);
       }),
+    // A second sky seen through the open door, as on the printed cover.
+    doorway: () => once("doorway", () => {
+      const [c, ctx] = canvas(256, 560);
+      const dusk = ctx.createLinearGradient(0, 0, 0, 560);
+      dusk.addColorStop(0, "#040a25");
+      dusk.addColorStop(.68, "#203070");
+      dusk.addColorStop(1, "#b6848e");
+      ctx.fillStyle = dusk;
+      ctx.fillRect(0, 0, 256, 560);
+      const r = random(47);
+      ctx.fillStyle = "#fff3c4";
+      for (let i = 0; i < 130; i++) {
+        const radius = r() ** 4 * 2 + .7;
+        ctx.beginPath();
+        ctx.arc(r() * 256, r() * 560, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(118, 161, 54, .25, 4.5);
+      ctx.bezierCurveTo(98, 161, 144, 182, 171, 174);
+      ctx.shadowColor = "#ffcb75";
+      ctx.shadowBlur = 20;
+      ctx.fill();
+      return done(c);
+    }),
     /** Still water seen from just above: bright toward the horizon, faint ripples. */
     water: (far: string, near: string, glint: string) =>
       once(`water${far}${near}${glint}`, () => {
@@ -240,7 +265,7 @@ export function createDreamTextures() {
     spines: () =>
       once("spines", () => {
         const [c, ctx] = canvas(512, 128);
-        const colors = ["#7c8fb0", "#c9a2b4", "#e9d9b8", "#8fa89a", "#b48a7a", "#a6a0c8", "#d8c3a0"];
+        const colors = ["#6f3f35", "#223846", "#c5874d", "#50625a", "#753839", "#35365b", "#ccab80"];
         const r = random(41);
         let x = 0;
         while (x < 512) {
@@ -250,6 +275,14 @@ export function createDreamTextures() {
           ctx.fillRect(x, 128 - h, w - 1.5, h);
           ctx.fillStyle = "rgba(255,248,230,.45)";
           ctx.fillRect(x + 2, 128 - h + 12, w - 5.5, 2);
+          ctx.fillStyle = "#e8be75";
+          for (const y of [128 - h + 6, 115, 120]) ctx.fillRect(x + 1, y, w - 3, 1.5);
+          if (w > 15) {
+            ctx.fillRect(x + 3, 128 - h + 21, w - 7, 9);
+            ctx.fillRect(x + w / 2 - 2, 86, 3, 4);
+          }
+          ctx.fillStyle = "#160c1644";
+          ctx.fillRect(x + w - 5, 128 - h, 5, h);
           x += w;
         }
         return done(c);
@@ -507,10 +540,10 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
     const { floor: F, edge: E, narrow: N } = k.dims;
     world(
       k,
-      k.tex.sky([[0, "#0b1226"], [0.45, "#1d2847"], [0.82, "#4a4766"], [1, "#8a6f7c"]], "#5b5068", 260),
-      k.tex.water("#5f5470", "#0c1428", "#d9c7c8"),
+      k.tex.sky([[0, "#060d1c"], [0.62, "#102140"], [0.86, "#37476a"], [.97, "#ab6c71"], [1, "#ecac7a"]], "#bc8381", 1050),
+      k.tex.water("#795570", "#091428", "#fcd5b6"),
     );
-    orb(k, -E * 1.4, 6.6, -22, 1.3, "#e9e2d4", true);
+    orb(k, -E * 2.55, 5.2, -22, 3.2, "#ffe0ae", true);
     // Stepping stones lead out across the water toward the door.
     const pebble = k.paint("#8f8790");
     for (const [x, z, s] of [
@@ -521,48 +554,58 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
     ])
       k.shape(round, pebble, (N ? 0.5 : 1) * x, F + 0.02, z, s, 0.06, s * 0.7);
     // The door stands in the shallows, ajar, warm light behind it.
-    const dx = (N ? E + 0.2 : E * 0.92),
+    const dx = (N ? E + 0.16 : E * 0.81),
       dz = -6.6;
-    const frameMat = k.paint("#bdb3b0");
+    const frameMat = k.glow("#ffc285", .67);
     k.shape(box, frameMat, dx - 0.55, F + 1.15, dz, 0.12, 2.3, 0.16);
     k.shape(box, frameMat, dx + 0.55, F + 1.15, dz, 0.12, 2.3, 0.16);
     k.shape(box, frameMat, dx, F + 2.35, dz, 1.26, 0.14, 0.16);
-    const doorLight = k.glow("#f0c48e", 1.1);
-    k.pulse(doorLight, 0.16, 6);
+    const doorLight = k.basic("#ffffff", { map: k.tex.doorway() });
     k.shape(patch, doorLight, dx, F + 1.15, dz - 0.02, 0.98, 2.22, 1);
-    k.shape(box, k.paint("#2f3a5c"), dx - 0.12, F + 1.15, dz + 0.36, 0.06, 2.2, 0.9, 0, 0.78);
-    k.shape(patch, k.basic("#f0c48e", { map: k.tex.halo(), light: 0.32 }), dx, F + 1.2, dz + 0.1, 3.2, 3.6, 1);
-    k.shape(patch, k.basic("#f0c48e", { map: k.tex.path(), light: 0.25 }), dx, F + 0.01, dz + 1.3, 0.9, 2.4, 1, -Math.PI / 2);
+    // Rotate all the raised panels around one brass hinge on the right jamb.
+    const wood = k.glow("#a44732", .46);
+    const edge = k.glow("#ffbe75", .95);
+    const yaw = -1.12;
+    const panel = (material: THREE.Material, u: number, v: number, y: number, w: number, h: number, d: number) =>
+      k.shape(box, material, dx + .51 + u * Math.cos(yaw) + v * Math.sin(yaw),
+        F + y, dz + .08 - u * Math.sin(yaw) + v * Math.cos(yaw), w, h, d, 0, yaw);
+    panel(wood, .5, 0, 1.14, 1, 2.28, .07);
+    for (const y of [.57, 1.7]) {
+      panel(edge, .5, .04, y, .82, .94, .018);
+      panel(wood, .5, .052, y, .77, .89, .016);
+    }
+    panel(edge, .86, .095, 1.14, .08, .08, .09);
+    const aura = k.basic("#ffc272", { map: k.tex.halo(), light: .22 });
+    k.pulse(aura, .2, 6);
+    k.shape(patch, aura, dx, F + 1.2, dz + .5, 4.4, 4.6, 1);
+    k.shape(patch, k.basic("#ffd18d", { map: k.tex.path(), light: .9 }), dx, F + .02, dz + 1.75, 1.4, 3.5, 1, -Math.PI / 2);
     // A stair climbs out of the water and keeps going into the sky, its upper steps afloat.
-    const step = k.paint("#9c929a");
+    const step = k.glow("#bd7461", .37);
     const sx = -(N ? E + 0.1 : E * 0.86);
     for (let i = 0; i < 9; i++) {
-      const x = sx + i * 0.05,
+      const x = sx - i * 0.086,
         y = F + 0.12 + i * 0.36,
         z = -5.2 - i * 0.42;
-      if (i < 4) k.shape(box, step, x, y, z, 0.95, 0.12, 0.42);
+      const tread = () => {
+        k.shape(box, step, x, y, z, .95, .12, .42);
+        k.shape(box, edge, x, y + .06, z, .96, .018, .43);
+      };
+      if (i < 4) tread();
       else
-        k.drift([x, y, z], () => k.shape(box, step, x, y, z, 0.95, 0.12, 0.42), {
+        k.drift([x, y, z], tread, {
           bob: 0.05 + i * 0.008,
           tilt: 0.03,
           period: 7 + i * 0.6,
           phase: i,
         });
     }
-    const puff = k.glow("#5e5a78", 0.18);
-    for (const [x, y, z, s, seed] of [
-      [E * 1.7, 4.2, -17, 1.6, 3],
-      [-E * 0.4, 5.4, -19, 1.2, 8],
-      [E * 0.4, 3.7, -15, 0.9, 12],
-    ])
-      k.drift([x, y, z], () => cloud(k, puff, x, y, z, s, seed), { sway: 1.4, bob: 0.12, period: 52, phase: seed });
     const wing = k.paint("#1a1c30");
     bird(k, wing, -E * 0.9, 4.6, -18, 0.9, 1);
     bird(k, wing, E * 0.3, 5.3, -21, 0.7, 2);
     bird(k, wing, E * 1.3, 4.1, -16, 0.8, 3);
     // Sparks of the door's light lift off the water.
-    motes(k, N ? 6 : 10, 61, { x: dx, z: dz + 1.2, spread: 1.6, depth: 1.4, y: F - 0.1, span: 5.5, rise: 0.12, color: "#f0c48e" });
-    k.flat(frameMat, step, pebble, puff);
+    motes(k, N ? 9 : 20, 61, { x: dx, z: dz + 1.2, size: .015, spread: 2.1, depth: 1.4, y: F - 0.1, span: 5.5, rise: 0.12, color: "#f0c48e" });
+    k.flat(frameMat, step, pebble, wood, edge);
     k.lights({ lamp: ["#f0c48e", 9, [E * 0.7, 0.6, -4.5]], key: ["#b9b2d6", 0.7], hemi: ["#7a80b0", "#5a4a5c", 1.05] });
   },
 
@@ -586,6 +629,12 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
         const s = 1.6 + r() * 1.2;
         k.surface(sphere, deck, x + (r() - 0.5) * 0.9, F - 0.35 + r() * 0.2, z + (r() - 0.5) * 0.6, s * 1.4, s * 0.55, s);
       }
+    // Warm reading lamps, gilt edges and a cornice for the cloud library.
+    const gilt = k.mats.brass;
+    const glass = k.basic("#ffdd95");
+    const pool = k.basic("#ffb154", { map: k.tex.halo(), light: .74 });
+    k.pulse(pool, .16, 6);
+    motes(k, N ? 12 : 32, 31, {x:0, z:-4, spread:E*2.4, depth:2.2, y:F, span:4.8, rise:.056, color:"#ffdb8d", size:.014});
     // Two tall bookcases standing in the cloud.
     const oak = k.paint("#5a4438", k.mats.timber);
     const spines = k.paint("#ffffff", k.tex.spines());
@@ -593,6 +642,18 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
       const x = s * (N ? E + 0.25 : E * 0.95),
         z = -5.6,
         w = N ? 1 : 1.35;
+      for (const top of [3.2, 3.32]) {
+        k.shape(box, oak, x, F + top, z, w + .22, .09, .62);
+        k.shape(box, gilt, x, F + top + .052, z + .31, w + .22, .016, .018);
+      }
+      for (const dx of [-w/2,w/2]) {
+        k.shape(box, gilt, x + dx, F + 1.55, z + .253, .016, 3.1, .01);
+      }
+      const lampX = x - s*w*.31;
+      k.shape(box, gilt, lampX, F + 4.18, z + .24, .018, 1.05, .018);
+      k.shape(k.geo.cone, gilt, lampX, F + 3.78, z + .24, .32, .18, .32);
+      k.shape(sphere, glass, lampX, F + 3.67, z + .24, .17, .24, .17);
+      k.shape(patch, pool, lampX, F + 3.65, z + .41, 1.2, 1.2, 1);
       k.shape(box, oak, x - w / 2, F + 1.6, z, 0.08, 3.4, 0.5);
       k.shape(box, oak, x + w / 2, F + 1.6, z, 0.08, 3.4, 0.5);
       k.shape(box, oak, x, F + 1.6, z - 0.24, w, 3.4, 0.04);
@@ -602,7 +663,7 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
     // Books flying overhead, open like wings.
     const page = k.paint("#d8d2c4"),
       cover = k.paint("#3e3a58");
-    const flock = N ? 5 : 10;
+    const flock = N ? 3 : 6;
     for (let i = 0; i < flock; i++) {
       const x = (i / (flock - 1) - 0.5) * E * 2.4 + (r() - 0.5) * 0.8,
         y = 2.1 + r() * 1.6,

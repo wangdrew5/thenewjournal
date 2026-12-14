@@ -22,8 +22,8 @@ export default function PageHead() {
       ['name="description"', description], ['property="og:title"', title],
       ['property="og:description"', description], ['property="og:type"', page?.piece ? "article" : "website"],
       ['property="og:url"', page ? siteOrigin + page.path : ""],
-      ['property="og:image"', siteOrigin + (page?.piece ? page.path + "share.jpg" : "/journal-lake.jpg")],
-      ['property="og:image:alt"', page?.piece ? page.piece.title + " by " + page.piece.author.trim() : "The New Journal above a paper boat on a mountain lake"],
+      ['property="og:image"', siteOrigin + (page?.piece ? page.path + "share.jpg" : "/journal-table.jpg")],
+      ['property="og:image:alt"', page?.piece ? page.piece.title + " by " + page.piece.author.trim() : "The New Journal on its reading table"],
       ['name="robots"', page && import.meta.env.PROD ? "index,follow" : "noindex,follow"],
     ]) document.querySelector(`meta[${selector}]`)?.setAttribute("content", value);
   }, [pathname, search]);

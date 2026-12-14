@@ -30,6 +30,14 @@ import DreamScape, { DreamScene } from "./DreamScape";
 import { SCENE_COUNT } from "./scenes";
 import { SceneClockContext, createSceneClock } from "./sceneClock";
 import "./surreal.css";
+import "./print.css";
+import filmPlate from "../../assets/table/tide-door.svg";
+import LanternPlate from "./LanternPlate";
+import CassetteArt from "../pieces/CassetteArt";
+import ArtworkDetail from "../pieces/ArtworkDetail";
+import PrinterMark from "../pieces/PrinterMark";
+import { coverArt } from "../table/coverArt";
+import { medium } from "../../lib/publicPages";
 import { issueName } from "../../lib/issueLabel";
 import { songCredit, verseLine } from "../../lib/verse";
 
@@ -73,6 +81,7 @@ function Folio({ publication, index }: { publication: Publication; index: number
   return (
     <header className="sr-folio">
       <span>The New Journal</span>
+      <PrinterMark />
       <span>
         {issueName(publication)} ·{" "}
         {pad(index)}
@@ -86,6 +95,8 @@ function CoverFace({ publication, frozenAhead }: { publication: Publication; fro
     <div className="sr-cover">
       {publication.coverSrc ? (
         <img className="sr-cover-img" src={publication.coverSrc} alt={publication.coverAlt ?? ""} />
+      ) : publication.id === "issue-01" ? (
+        <img className="sr-cover-img" src={coverArt(publication)} alt="" />
       ) : (
         <DreamScene scene={0} className="sr-cover-art" frozenAhead={frozenAhead} clockKey="cover" />
       )}
@@ -158,12 +169,13 @@ function PlateFace({
       className={`sr-plate is-${piece.type} scene-${scene} crop-${index % 4}`}
       style={partner?.logoScale ? ({ "--logo-scale": partner.logoScale } as CSSProperties) : undefined}
     >
-      <DreamScene
+      {piece.type === "poem" && !image ? <LanternPlate /> :
+        piece.type === "film" ? <img src={filmPlate} alt="" className="film-plate" /> : <DreamScene
         scene={scene}
         className="sr-plate-art"
         frozenAhead={frozenAhead}
         clockKey={`plate-${index}`}
-      />
+      />}
       <div className="sr-plate-shade" />
       {partner && (
         // The logo opens this partner's write-up on Our partners. A copy on the turning leaf
@@ -189,6 +201,7 @@ function PlateFace({
               <span>Artwork forthcoming</span>
             </div>
           )}
+          {image && live && <ArtworkDetail piece={piece} />}
           {piece.imageCaption && <figcaption>{piece.imageCaption}</figcaption>}
         </figure>
       ) : (
@@ -198,7 +211,9 @@ function PlateFace({
               <img src={image} alt={alt} />
             </figure>
           )}
+          {piece.type === "song" && <CassetteArt label={piece.title.length < 19 ? piece.title : "Songs, side A"} />}
           <div className="sr-plate-copy">
+            <div className="plate-label">{medium[piece.type]} <b>✦</b> {pad(index)}</div>
             <h2>{piece.title}</h2>
             <p>{piece.type === "song" ? `produced by ${songCredit(piece.author)}` : `by ${piece.author}`}</p>
             {piece.type === "song" && <SongPlayer song={piece} live={live} tone="dark" />}
@@ -248,7 +263,7 @@ function TextFace({
     scrolls.set(page.id, el.scrollTop);
   }, [scrolls, page.id]);
   return (
-    <div className="sr-paper">
+    <div className={"sr-paper print-" + piece.type}>
       <Folio publication={publication} index={index} />
       <div
         ref={body}
@@ -259,6 +274,7 @@ function TextFace({
         onScroll={(event) => scrolls.set(page.id, event.currentTarget.scrollTop)}
       >
         <h1 className="sr-title">{piece.title}</h1>
+        {piece.type === "poem" && <div className="verse-rule" aria-hidden="true" />}
         {piece.type === "poem" && <Lines lines={piece.lines} dropCap />}
         {piece.type === "song" && <Transcript song={piece} />}
         {piece.type === "film" && (
@@ -365,7 +381,7 @@ export default function SurrealReader({ publication }: { publication: Publicatio
 function SurrealBook({ publication }: { publication: Publication }) {
   useFinishEnterOnMount();
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const { pages, index, page, goTo, step, goToPiece, turnPage } = useIssueNav(publication);
+  const { pages, index, page, goTo, step, goToPiece, turnPage } = useIssueNav(publication, { animateArrowKeys: true });
   useCurrentSong(page.piece);
   // The cover only uses italic Cormorant. Fetch the faces the pages use as soon as the reader
   // opens; otherwise they load during the first turn and the text swaps font (and rewraps)
@@ -383,7 +399,7 @@ function SurrealBook({ publication }: { publication: Publication }) {
       if (partner.logoOnDark) new Image().src = partnerLogoUrl(partner, true);
     }
   }, [publication]);
-  const spread = useMediaQuery("(min-width: 900px)");
+  const spread = useMediaQuery("(min-width: 900px) and (min-height: 521px)");
   const animateTurn = turnPage && !reduced;
   const flipSeconds = spread ? FLIP_SECONDS : 0.42;
   const last = pages.length - 1;
@@ -440,7 +456,8 @@ function SurrealBook({ publication }: { publication: Publication }) {
   const leafShade = useTransform(abs, (a) => Math.sin((a * Math.PI) / 180) * 0.42);
   const revealShade = useTransform(abs, (a) => (a < 90 ? (1 - a / 90) * 0.55 : 0));
   const coverShade = useTransform(abs, (a) => (a > 90 ? ((a - 90) / 90) * 0.35 : 0));
-  const leafLift = useTransform(abs, (a) => Math.sin((a * Math.PI) / 180) * 24);
+  const leafLift = useTransform(abs, (a) => Math.sin((a * Math.PI) / 180) * 32);
+  const bend = useTransform(abs, (angle) => Math.sin(angle * Math.PI / 180) * (forward ? -1.5 : 1.5));
 
   const settledIndex = flip ? flip.to : shown;
   const closed = spread && settledIndex === 0;
@@ -619,7 +636,7 @@ function SurrealBook({ publication }: { publication: Publication }) {
             <motion.div
               key={flip!.id}
               className={`sr-leaf on-${leaf.side}`}
-              style={{ rotateY: rot, z: leafLift }}
+              style={{ rotateY: rot, z: leafLift, skewY: bend }}
               aria-hidden="true"
               inert
             >

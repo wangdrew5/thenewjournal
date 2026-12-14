@@ -70,8 +70,8 @@ try {
     <meta property="og:url" content="${escape(url)}">
     <meta property="og:title" content="${escape(page.title)}">
     <meta property="og:description" content="${escape(page.description)}">
-    <meta property="og:image" content="${escape(page.piece ? url + "share.jpg" : siteOrigin + "/journal-lake.jpg")}">
-    <meta property="og:image:alt" content="${escape(page.piece ? page.piece.title + " by " + page.piece.author.trim() : "The New Journal above a paper boat on a mountain lake")}">
+    <meta property="og:image" content="${escape(page.piece ? url + "share.jpg" : siteOrigin + "/journal-table.jpg")}">
+    <meta property="og:image:alt" content="${escape(page.piece ? page.piece.title + " by " + page.piece.author.trim() : "The New Journal on its reading table")}">
     <meta name="twitter:card" content="summary_large_image">`;
     const body = `<main class="plain-reader">${nav}<h1>${escape(page.heading)}</h1><p>${escape(page.description)}</p>${contents(page)}</main>`;
     await writeFile(path.join(directory, "index.html"), template
