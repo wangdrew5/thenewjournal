@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Room } from "./exhibits";
-import type { Give, Touchable } from "./touch";
+import { gives, type Give, type Touchable } from "./touch";
 
 // The Dream rooms: calm, surreal places, one for each kind of work. Each sits in the same
 // polygonal hall as its neighbours (the back wall 6.18 in front of the visitor, the floor
@@ -146,7 +146,10 @@ export function createDreamTextures() {
      */
     sky: (stops: Stops, haze: string, stars = 0) =>
       once(`sky${JSON.stringify(stops)}${haze}${stars}`, () => {
-        const [c, ctx] = canvas(1024, 512);
+        // The upper part of the dome is rarely visible. Keep the horizon
+        // detailed, with a second row of ridges beneath it to soften the seam.
+        const [c, ctx] = canvas(2048, 1024);
+        ctx.scale(2, 2);
         const g = ctx.createLinearGradient(0, 0, 0, 256);
         for (const [at, color] of stops) g.addColorStop(at, color);
         ctx.fillStyle = g;
@@ -154,12 +157,50 @@ export function createDreamTextures() {
         ctx.fillStyle = haze;
         ctx.fillRect(0, 256, 1024, 256);
         const r = random(29);
+        const veil = ctx.createLinearGradient(0, 180, 0, 274);
+        veil.addColorStop(0, "#06123800");
+        veil.addColorStop(.78, "#0912314a");
+        veil.addColorStop(1, "#16244a00");
+        ctx.fillStyle = veil;
+        ctx.fillRect(0, 180, 1024, 94);
+        for (let j = 0; j < 6; j++) {
+          const x = r()*910, y = 190+r()*36;
+          ctx.strokeStyle = "#ffdda952";
+          ctx.fillStyle = "#ffe6c5";
+          ctx.lineWidth = .22;
+          ctx.beginPath();
+          for (let i = 0; i < 7; i++) {
+            const a = x+i*9, b = y+r()*19;
+            ctx.lineTo(a,b);
+            ctx.fillRect(a-.45,b-.45,.9,.9);
+          }
+          ctx.stroke();
+        }
+        for (let j = 0; j < 3; j++) {
+          ctx.fillStyle = ["#38315842","#19233e5e","#131c3682"][j];
+          ctx.beginPath();
+          ctx.moveTo(0,296);
+          for (let x = 0; x <= 1024; x+=4) {
+            const phase = Math.PI*x/512;
+            const y = 254+j*4+Math.sin(phase*16+j)*5+Math.sin(phase*31)*2;
+            ctx.lineTo(x,y+(x===0 || x===1024 ? 0 : r()*4));
+          }
+          ctx.lineTo(1024,296);
+          ctx.fill();
+        }
+        const mist = ctx.createLinearGradient(0, 267, 0, 298);
+        mist.addColorStop(0, haze+"00");
+        mist.addColorStop(1, haze);
+        ctx.fillStyle=mist;
+        ctx.fillRect(0,267,1024,31);
         for (let i = 0; i < stars; i++) {
-          const y = r() ** 1.6 * 232;
-          ctx.globalAlpha = (0.35 + r() * 0.65) * (1 - y / 260);
+          const y = 92 + Math.sqrt(r())*157;
+          ctx.globalAlpha = (0.35 + r() * 0.65) * Math.min(1, (254-y)/35);
           ctx.fillStyle = "#fff8ea";
-          const s = r() < 0.08 ? 1.6 : 0.9;
-          ctx.fillRect(r() * 1024, y, s, s);
+          const s = r() < .06 ? .81 : .44;
+          ctx.beginPath();
+          ctx.arc(r()*1024,y,s*.4,0,Math.PI*2);
+          ctx.fill();
         }
         ctx.globalAlpha = 1;
         return done(c);
@@ -200,20 +241,36 @@ export function createDreamTextures() {
         ctx.fillRect(0, 0, 512, 1024);
         const r = random(5);
         ctx.strokeStyle = glint;
-        for (let i = 0; i < 260; i++) {
+        for (let i = 0; i < 720; i++) {
           const y = r() ** 1.8 * 1024;
           ctx.globalAlpha = 0.05 + r() * 0.12 * (1 - y / 1100);
           ctx.lineWidth = 1 + y / 500;
           const x = r() * 512,
-            w = 20 + r() * 120;
+            w = 3 + r() * 33;
           ctx.beginPath();
           ctx.moveTo(x, y);
-          ctx.lineTo(x + w, y);
+          ctx.quadraticCurveTo(x+w*.45,y+r()*3,x+w,y);
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
         return done(c);
       }),
+    // A widening shaft of dust below each light. Additive, feathered
+    // on both sides so it can sway with the shade without a hard edge.
+    shaft: () => once("shaft", () => {
+      const [c, ctx] = canvas(128,256);
+      for (let y=0; y<256; y++) {
+        const width = 8+y*.215;
+        const row = ctx.createLinearGradient(64-width,0,64+width,0);
+        row.addColorStop(0,"#fff0");
+        row.addColorStop(.5,"#fff");
+        row.addColorStop(1,"#fff0");
+        ctx.fillStyle=row;
+        ctx.globalAlpha=(1-y/256)**1.7;
+        ctx.fillRect(0,y,128,1);
+      }
+      return done(c);
+    }),
     /** A soft round glow, for halos and reflections. */
     halo: () =>
       once("halo", () => {
@@ -333,9 +390,9 @@ function world(k: Kit, sky: THREE.Texture, water?: THREE.Texture) {
   const { sphere, patch } = k.geo;
   k.surface(sphere, k.basic("#ffffff", { map: sky, inside: true }), 0, 0, 0, 56, 56, 56);
   // The stars wheel slowly overhead.
-  k.flow(sky, 0.0018);
+  k.flow(sky, 0.00036);
   if (water) {
-    k.flow(water, 0.012);
+    k.flow(water, 0.004);
     const sea = k.basic("#ffffff", { map: water });
     k.surface(patch, sea, 0, k.dims.floor - 0.02, -21, 64, 44, 1, -Math.PI / 2);
   }
@@ -425,16 +482,22 @@ function frame(k: Kit, x: number, y: number, z: number, w: number, h: number, in
 
 // The water gallery: a gallery's columns standing in still water at dusk, empty frames afloat.
 function waterGallery(k: Kit) {
-  const { box, round } = k.geo;
+  const { box, round, sphere, patch } = k.geo;
   const { floor: F, edge: E, narrow: N } = k.dims;
   world(
     k,
-    k.tex.sky([[0, "#0e1628"], [0.5, "#26344e"], [0.86, "#5d5a6c"], [1, "#8b7378"]], "#5d5868"),
-    k.tex.water("#5e5866", "#0a1222", "#c9bcc0"),
+    k.tex.sky([[0, "#0e1628"], [0.5, "#26344e"], [0.86, "#42486b"], [1, "#d08b7d"]], "#65546c", 700),
+    k.tex.water("#79556e", "#081630", "#eab590"),
   );
   orb(k, E * 1.2, 5.6, -21, 1.5, "#e2d6c8", true);
   // A colonnade wading out to the horizon on either side.
-  const marble = k.paint("#a9a3a6");
+  const marble = k.paint("#d1b69c");
+  const gilding = k.glow("#c78d53",.44);
+  const fire = k.glow("#ffd788",1.25);
+  const nimbus = k.basic("#ffb865", {map:k.tex.halo(),light:.62});
+  const track = k.basic("#ffd490", {map:k.tex.path(),light:.64});
+  k.pulse(nimbus,.16,4.8);
+  k.pulse(track,.24,5.2);
   for (const s of [-1, 1])
     for (let i = 0; i < 4; i++) {
       const x = s * ((N ? E + 0.2 : E * 0.95) + i * 0.55),
@@ -443,6 +506,19 @@ function waterGallery(k: Kit) {
       k.shape(round, marble, x, F + h / 2, z, 0.38, h, 0.38);
       k.shape(box, marble, x, F + h + 0.06, z, 0.56, 0.12, 0.56);
       k.shape(round, marble, x, F + 0.04, z, 0.56, 0.08, 0.56);
+      for (const at of [.15,.26,h-.15,h-.06]) {
+        k.shape(round, gilding,x,F+at,z,.44,.034,.44);
+      }
+      k.shape(round, marble,x,F+h-.06,z,.485,.08,.485);
+      k.shape(round, gilding,x,F+h+.16,z,.29,.08,.29);
+      k.shape(sphere, fire,x,F+h+.33,z,.245,.3,.245);
+      k.shape(patch, nimbus,x,F+h+.33,z+.17,1.7,1.7,1);
+      k.shape(patch, track,x,F+.008,z+.97,.57,1.85,1,-Math.PI/2);
+      // Highlights on the fluting catch the passing camera.
+      for (let n=-3;n<=3;n++) {
+        const a=n*.41;
+        k.shape(round,marble,x+.187*Math.sin(a),F+h/2,z+.187*Math.cos(a),.026,h-.4,.026);
+      }
     }
   // A gallery bench, set in the shallows to sit and look.
   const bx = -(N ? 0.2 : E * 0.35);
@@ -454,9 +530,14 @@ function waterGallery(k: Kit) {
     k.shape(round, k.mats.brass, x, F + 0.45, -4.9, 0.05, 0.9, 0.05);
     k.shape(round, k.mats.brass, x, F + 0.02, -4.9, 0.24, 0.04, 0.24);
   }
-  k.shape(box, k.paint("#5c2632"), N ? 0.9 : E * 0.6, F + 0.78, -4.9, 0.98, 0.04, 0.04);
+  const rope = k.paint("#923948");
+  const post = N ? .9 : E*.6;
+  for(let i=0; i<12;i++) {
+    const x=(i+.5)/12-.5;
+    k.shape(box,rope,post+x,F+.61+.7*x*x,-4.9,.11,.032,.032,0,0,Math.atan(1.4*x));
+  }
   // Empty frames drift in the air, each holding a little of the last light.
-  const inside = k.basic("#b9a3a6", { map: k.tex.halo(), light: 0.22 });
+  const inside = k.basic("#ffd695", { map: k.tex.halo(), light: 0.29 });
   const r = random(3);
   for (let i = 0; i < (N ? 3 : 5); i++) {
     const x = (i % 2 ? -1 : 1) * (E * (0.5 + r() * 0.8)),
@@ -464,7 +545,9 @@ function waterGallery(k: Kit) {
       z = -8 - r() * 5,
       w = 0.8 + r() * 0.7,
       h = w * (0.75 + r() * 0.5);
-    k.drift([x, y, z], () => frame(k, x, y, z, w, h, inside), { bob: 0.22, sway: 0.3, turn: 0.32, tilt: 0.06, period: 10 + r() * 5, phase: i * 2.1 });
+    const picture = () => frame(k, x, y, z, w, h, inside);
+    if (i%2) k.touch(gives.frame, [x,y+h/2,z],picture,[x,y,z,w,h,.1]);
+    else k.drift([x,y,z],picture,{bob:.16,sway:.2,turn:.21,tilt:.05,period:12+r()*5,phase:i*2.1});
   }
   // The last light rises off the water in specks.
   motes(k, N ? 8 : 14, 29, { x: 0, z: -5.5, spread: E * 2.6, depth: 6, y: F - 0.1, span: 6.5, rise: 0.1, color: "#e8d6c4" });
@@ -484,7 +567,10 @@ function nightHall(k: Kit) {
   k.surface(patch, stone, 0, F - 0.02, -21, 64, 44, 1, -Math.PI / 2);
   for (let i = -3; i <= 3; i++) k.surface(box, k.mats.floorLine, i * 1.4, F + 0.002, -12, 0.012, 0.006, 16);
   // A runner leads down the middle of the hall.
-  k.shape(patch, k.paint("#3b1820"), 0, F + 0.01, -11, 1.25, 14, 1, -Math.PI / 2);
+  k.shape(patch, k.paint("#762939"), 0, F + 0.01, -11, 1.25, 14, 1, -Math.PI / 2);
+  const braid = k.glow("#bd8855",.4);
+  for(const x of [-.595,-.54,.54,.595])
+    k.shape(patch,braid,x,F+.017,-11,.016,14,1,-Math.PI/2);
   // The two long walls, receding, hung with empty frames under small picture lights.
   const plaster = k.paint("#3a3542");
   const wx = N ? E + 0.45 : E * 1.08;
@@ -510,10 +596,12 @@ function nightHall(k: Kit) {
   }
   // Lamps hanging from nothing, swaying a little.
   const cord = k.paint("#1c1a20");
-  const shine = k.basic("#f2c890", { map: k.tex.halo(), light: 0.3 });
+  const shine = k.basic("#f2c890", { map: k.tex.halo(), light: 0.53 });
+  const beam = k.basic("#ffb876", {map:k.tex.shaft(),light:.25});
+  k.pulse(shine,.15,5.8);
   for (const [x, z, y] of [
-    [-E * 0.55, -6.4, 2.3],
-    [E * 0.55, -7.6, 2.45],
+    [-E * .9, -6.4, 1.7],
+    [E * 1.04, -7.6, 1.87],
     [0, -10.5, 2.6],
     [-E * 0.4, -13.5, 2.75],
     [E * 0.4, -15.5, 2.85],
@@ -521,7 +609,9 @@ function nightHall(k: Kit) {
     if (N && Math.abs(x) > 0.1 && z > -8) continue;
     k.drift([x, y + 1.2, z], () => {
       k.shape(round, cord, x, y + 0.7, z, 0.012, 1.4, 0.012);
-      k.shape(sphere, lamp, x, y, z, 0.14, 0.18, 0.14);
+      k.shape(k.geo.cone, k.mats.brass,x,y+.11,z,.39,.24,.39);
+      k.shape(sphere, lamp, x, y, z, 0.19, 0.23, 0.19);
+      k.shape(patch,beam,x,y-1.58,z+.05,2.5,3.12,1);
       k.shape(patch, shine, x, y, z + 0.1, 1.1, 1.1, 1);
     }, { tilt: 0.09, sway: 0.05, period: 9 + z * -0.2, phase: x });
   }
@@ -617,12 +707,12 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
     world(
       k,
       variant
-        ? k.tex.sky([[0, "#151a26"], [0.55, "#33394c"], [0.9, "#6a6878"], [1, "#8c8490"]], "#6d6a7a", 60)
-        : k.tex.sky([[0, "#0d1428"], [0.55, "#232f52"], [0.9, "#4c5679"], [1, "#6c6f8c"]], "#545b78", 320),
+        ? k.tex.sky([[0, "#151a26"], [0.55, "#282455"], [0.9, "#874a65"], [1, "#eba477"]], "#795069", 730)
+        : k.tex.sky([[0, "#0d1428"], [0.55, "#11173e"], [0.9, "#263f67"], [1, "#86729c"]], "#475478", 940),
     );
     orb(k, side * E * 1.6, 7.4, -22, 1.1, "#e7e6dd", false);
     // A floor of cloud, lit by the moon.
-    const deck = k.glow(variant ? "#8c8b98" : "#7d86a6", 0.16);
+    const deck = k.glow(variant ? "#785061" : "#44577f", 0.16);
     const r = random(17);
     for (let z = -3.8; z > -13; z -= 1.1)
       for (let x = -9; x <= 9; x += 1.5) {
@@ -633,7 +723,8 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
     const gilt = k.mats.brass;
     const glass = k.basic("#ffdd95");
     const pool = k.basic("#ffb154", { map: k.tex.halo(), light: .74 });
-    k.pulse(pool, .16, 6);
+    k.pulse(pool, .12, 6);
+    const beam = k.basic("#ffac59",{map:k.tex.shaft(),light:.38});
     motes(k, N ? 12 : 32, 31, {x:0, z:-4, spread:E*2.4, depth:2.2, y:F, span:4.8, rise:.056, color:"#ffdb8d", size:.014});
     // Two tall bookcases standing in the cloud.
     const oak = k.paint("#5a4438", k.mats.timber);
@@ -650,10 +741,14 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
         k.shape(box, gilt, x + dx, F + 1.55, z + .253, .016, 3.1, .01);
       }
       const lampX = x - s*w*.31;
-      k.shape(box, gilt, lampX, F + 4.18, z + .24, .018, 1.05, .018);
-      k.shape(k.geo.cone, gilt, lampX, F + 3.78, z + .24, .32, .18, .32);
-      k.shape(sphere, glass, lampX, F + 3.67, z + .24, .17, .24, .17);
-      k.shape(patch, pool, lampX, F + 3.65, z + .41, 1.2, 1.2, 1);
+      k.touch(gives.pendant,[lampX,F+4.67,z+.24],()=>{
+        k.shape(box,gilt,lampX,F+4.18,z+.24,.018,1.05,.018);
+        k.shape(k.geo.cone,gilt,lampX,F+3.78,z+.24,.36,.22,.36);
+        k.shape(k.geo.round,gilt,lampX,F+3.67,z+.24,.39,.025,.39);
+        k.shape(sphere,glass,lampX,F+3.67,z+.24,.17,.24,.17);
+        k.shape(patch,pool,lampX,F+3.65,z+.41,1.2,1.2,1);
+        k.shape(patch,beam,lampX,F+2.24,z+.42,2.05,2.74,1);
+      }, [lampX,F+3.8,z+.25,.48,.6,.4]);
       k.shape(box, oak, x - w / 2, F + 1.6, z, 0.08, 3.4, 0.5);
       k.shape(box, oak, x + w / 2, F + 1.6, z, 0.08, 3.4, 0.5);
       k.shape(box, oak, x, F + 1.6, z - 0.24, w, 3.4, 0.04);
@@ -661,8 +756,8 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
       for (let i = 0; i < 5; i++) k.shape(patch, spines, x, F + 0.34 + i * 0.62, z + 0.05, w - 0.1, 0.5, 1);
     }
     // Books flying overhead, open like wings.
-    const page = k.paint("#d8d2c4"),
-      cover = k.paint("#3e3a58");
+    const page = k.glow("#f2c387", .56),
+      cover = k.glow("#8e4945",.2);
     const flock = N ? 3 : 6;
     for (let i = 0; i < flock; i++) {
       const x = (i / (flock - 1) - 0.5) * E * 2.4 + (r() - 0.5) * 0.8,
@@ -733,8 +828,20 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
     const velvet = k.paint("#ffffff", k.tex.velvet("#3e1624", "#6e3244"));
     const gilt = k.mats.brass;
     const px = N ? E + 0.35 : E * 0.98;
+    const bulbs = k.glow("#ffd79d",1.05);
+    const footlight = k.basic("#f7b360",{map:k.tex.halo(),light:.52});
+    k.pulse(footlight,.13,4.4);
     for (const s of [-1, 1]) {
-      k.shape(box, velvet, s * px, (F + 2.9) / 2, B + 0.6, 1.0, 2.9 - F, 0.3, 0, 0, s * 0.03);
+      k.touch(gives.curtain,[s*px,2.9,B+.6],()=>{
+        k.shape(box, velvet, s * px, (F + 2.9) / 2, B + 0.6, 1.0, 2.9 - F, 0.3, 0, 0, s * 0.03);
+        k.shape(box, gilt, s*(px-.49), (F+2.9)/2, B+.77, .028, 2.9-F,.023,0,0,s*.03);
+        k.shape(box, gilt, s*px, F+1.35, B+.77, 1,.06,.025);
+      });
+      for(let i=0;i<8;i++){
+        const x=s*(px-.31), y=F+.58+i*.48;
+        k.shape(sphere,bulbs,x,y,B+.87,.068,.068,.068);
+        k.shape(patch,footlight,x,y,B+.96,.55,.55,1);
+      }
       k.shape(round, gilt, s * (px - 0.55), F + 1.2, B + 0.8, 0.06, 0.06, 0.06);
       k.shape(round, k.paint("#3a1220"), s * (px + 0.6), (F + 2.9) / 2, B + 0.5, 0.5, 2.9 - F, 0.5);
     }
@@ -754,6 +861,8 @@ const scenes: Record<Room, (k: Kit, variant: number) => void> = {
         if (Math.abs(x) > E * 1.25) continue;
         k.shape(box, seat, x, F + 0.3, z, 0.42, 0.11, 0.38);
         k.shape(box, back, x, F + 0.56, z + 0.2, 0.42, 0.46, 0.08, -0.12);
+        k.shape(sphere,seat,x,F+.78,z+.175,.42,.13,.09);
+        k.shape(box,gilt,x,F+.61,z+.245,.091,.034,.012);
       }
     }
     // A projector's beam, very faint, crossing the air to the screen.

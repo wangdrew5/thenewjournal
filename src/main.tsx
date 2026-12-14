@@ -16,6 +16,7 @@ import '@fontsource/libre-baskerville/latin-700.css'
 import '@fontsource/lato/latin-400.css'
 import '@fontsource/lato/latin-700.css'
 import './index.css'
+import './journal-motion.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

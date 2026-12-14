@@ -1,0 +1,120 @@
+:root { --settle:cubic-bezier(.22,1,.36,1); }
+
+/* A row of bound signatures. Each mark has a full-size hit area. */
+.sr-reader .sr-progress {gap:0;min-width:195px;}
+.sr-progress:not(:has(.page-rail)) .sr-position {
+  display:block;font:12px/1.8 Lato,sans-serif;font-variant-numeric:tabular-nums;
+}
+.page-rail {display:flex;position:relative;align-items:center;}
+.page-rail::before {
+  content:"";position:absolute;inset:50% 16px auto;height:1px;
+  background:#ffe7bb45;pointer-events:none;
+}
+.page-rail button {
+  position:relative;display:grid;place-items:center;
+  width:32px;height:28px;border-radius:45%;
+}
+.page-rail button i {
+  width:6px;height:6px;border-radius:50%;
+  background:#9293a2;box-shadow:0 0 0 2px #10172b;
+  transition:transform .24s var(--settle),background-color .18s;
+}
+.page-rail .was-read i {background:#d4b89a;}
+.page-rail [aria-current] i {
+  background:#ffdf9a;box-shadow:0 0 0 2px #121930,0 0 0 3px #ffda9688,0 0 13px #ffca64;
+  transform:scale(1.16);
+}
+.page-rail button span {
+  position:absolute;bottom:calc(100% + 5px);width:max-content;max-width:255px;
+  padding:7px 14px;border:1px solid #ffebce47;border-radius:7px;
+  font:500 14px/1.4 Lato,sans-serif;color:#ffefd5;background:#101729f5;
+  opacity:0;pointer-events:none;transform:translateY(4px);
+  transition:opacity .14s, transform .18s var(--settle);
+}
+.page-rail button:focus-visible span {opacity:1;transform:none;}
+.sr-reader .sr-now {display:grid;max-width:min(42vw,340px);min-height:20px;}
+.sr-now span {overflow:hidden;text-overflow:ellipsis;}
+.sr-reader .sr-bottom {padding-bottom:max(12px,env(safe-area-inset-bottom));}
+.sr-reader .sr-round {padding:0;flex:none;}
+.sr-reader .sr-round svg {transition:transform .24s var(--settle);}
+.sr-reader .sr-read-panel {transform-origin:calc(100% - 22px) top;}
+.sr-reader .sr-read-row button {transition:background-color .14s,color .14s,scale .16s var(--settle);}
+.sr-reader .sr-read-trigger[aria-expanded=true] {background-color:#f8ebd6;color:#241f2a;}
+.sr-reader .sr-leaf-shade {
+  background:linear-gradient(90deg,#311702b8,#411d0421 28%,#703d1222 61%,#572b1761 96%,#fff5cb);
+}
+.sr-reader .sr-face {box-shadow:inset -1px 0 #ffecbf;}
+.sr-reader .sr-round:focus-visible, .page-rail button:focus-visible {outline:2px solid #ffdb99;outline-offset:2px;}
+@media (hover:hover) and (pointer:fine) {
+  .page-rail button:hover span {opacity:1;transform:none;transition-delay:.1s;}
+  .page-rail button:hover i {transform:scale(1.45);background:#fff4dc;}
+  .sr-reader .sr-round:enabled:hover {background:#30253ae6;color:#ffdf9a;border-color:#ffdf9ab5;}
+  .sr-reader .sr-round:enabled:first-child:hover svg {transform:translateX(-2px);}
+  .sr-reader .sr-round:enabled:last-child:hover svg {transform:translateX(2px);}
+}
+@media(max-width:899px), (max-height:520px) {
+  .sr-reader .page-rail {display:none;}
+  .sr-reader .sr-progress {min-width:0;gap:4px;}
+  .sr-reader .sr-now {max-width:46vw;}
+  .sr-reader .sr-read-panel {transform-origin:60% top;}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .sr-reader .sr-bottom {padding-bottom:env(safe-area-inset-bottom);}
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.sr-actions,.issue-dialog,.sr-read-row,.art-detail,.sr-fin,.gw-dialog,.gw-filters,.song-player,.site-header) button,
+  .sr-back,.table-subscribe,.ex-enter,.desk-mark {transition:scale .19s var(--settle),background-color .18s,color .18s,border-color .18s;}
+  :is(.sr-actions,.sr-read-row,.art-detail,.sr-fin,.gw-dialog,.gw-filters,.song-player,.site-header) button:enabled:active,
+  .sr-back:active,.table-subscribe:active,.ex-enter:active,.desk-mark:active {scale:.96;transition-duration:80ms;}
+  .sr-now span,.share-status {animation:mark-arrives .23s var(--settle);}
+  .sr-reader .sr-read-panel {animation:unfold-settings .2s var(--settle);}
+  .sr-reader .issue-dialog[open], .share-link-dialog[open] {animation:unfold-index .28s var(--settle);}
+  .issue-dialog[open]::backdrop,.art-detail[open] {animation:soft-light .18s ease-out;}
+  .art-detail[open] .art-scroll {animation:soft-light .19s ease-out;}
+  .dialog-piece .dialog-selection,.tc-open svg,.table-polaroid i,.desk-mark svg {transition:transform .21s var(--settle);}
+  .dialog-piece:not([aria-current]):hover .dialog-selection {transform:translateX(3px);}
+  .desk-mark:hover svg {transform:translateY(-4px);}
+  .tc.is-lifted .tc-open svg {transform:translate(3px,-3px);}
+}
+@keyframes unfold-settings {from {transform:scale(.94) translateY(-3px);opacity:0;}}
+@keyframes unfold-index {from {transform:translateY(9px) scale(.975);opacity:.25;}}
+@keyframes mark-arrives {from {transform:translateY(4px);opacity:0;}}
+@keyframes soft-light {from {opacity:0;}}
+
+/* The reading preference also holds the table and gallery still between visits. */
+html[data-still] :is(.sr-reader,.table-scene,.journal-home,.gw-page,.gw-wall,.site-header,.paper-sheet,.art-detail) *,
+html[data-still] :is(.sr-reader,.table-scene,.journal-home,.gw-page,.gw-wall) *::before,
+html[data-still] :is(.sr-reader,.table-scene,.journal-home,.gw-page,.gw-wall) *::after,
+html[data-still] .issue-dialog::backdrop,html[data-still] .table-scene::after,html[data-still] .art-detail {
+  animation:none!important;
+  transition:none!important;
+}
+html[data-still] .journal-home .tc.is-lifted {transform:rotate(var(--tilt));}
+html[data-still] .journal-home .tc.is-lifted .tc-copy {transform:none;}
+@media (prefers-reduced-motion:no-preference) {
+  .share-control .share-button svg {animation:unfold-settings .2s var(--settle);}
+}
+@keyframes spool {to {transform:rotate(360deg);}}
+
+.sr-leaf-shade i {
+  position:absolute;inset:0;
+  background:linear-gradient(94deg,transparent 22%,#ffeec970 46%,#fffbefbd 51%,transparent 72%);
+}
+.art-scroll img {cursor:zoom-in;transform-origin:top left;user-select:none;}
+.art-scroll img.magnified {cursor:grab;}
+.art-scroll img.magnified:active {cursor:grabbing;}
+.sound-lines {
+  position:absolute;inset:21% 0 auto;width:100%;height:30%;pointer-events:none;
+  stroke:#f8cca2;stroke-width:1;fill:none;opacity:.18;
+  transition:opacity .4s ease-out;
+}
+.sr-plate:has(.song-player[data-playing]) .sound-lines {opacity:.8;}
+@media(prefers-reduced-motion:no-preference) {
+  .sound-thread {
+    transform-origin:center;
+    animation:acoustic 4s ease-in-out infinite alternate paused;
+  }
+  .sr-plate:has(.song-player[data-playing]) .sound-thread {animation-play-state:running;}
+}
+@media(max-height:639px) { .sound-lines {display:none;} }
+@keyframes acoustic {from{transform:scaleY(.5);}to{transform:scaleY(1.4);}}

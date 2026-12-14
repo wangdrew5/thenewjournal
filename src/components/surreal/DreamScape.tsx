@@ -1,5 +1,6 @@
+import Horizons from "./Horizons";
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useMediaQuery } from "../../lib/useIssueNav";
+import { useStillMode } from "../../lib/stillMode";
 import { SCENE_COUNT } from "./scenes";
 import { SceneClockContext } from "./sceneClock";
 
@@ -738,7 +739,7 @@ export function DreamScene({
   );
 }
 
-const FADE_MS = 1600;
+const FADE_MS = 920;
 const FADE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 // One backdrop scene. A scene that arrives fades (and settles) in over the one beneath it.
@@ -772,7 +773,7 @@ function BackdropLayer({
     }
     const animation = el.animate(
       [
-        { opacity: 0, transform: "scale(1.04)" },
+        { opacity: 0, transform: "scale(1.022)" },
         { opacity: 1, transform: "scale(1)" },
       ],
       { duration: FADE_MS, easing: FADE_EASING, fill: "both" },
@@ -797,7 +798,7 @@ function BackdropLayer({
   }, [paused, id, first, reduced, onSettled]);
   return (
     <div ref={node} className="dreamscape-layer">
-      <DreamScene scene={scene} />
+      <Horizons scene={scene} />
     </div>
   );
 }
@@ -806,7 +807,7 @@ function BackdropLayer({
 // (a page is turning) a fade in progress holds still and no new scene is started.
 export default function DreamScape({ scene, paused = false, instant = false }: { scene: number; paused?: boolean; instant?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const { still: reduced } = useStillMode();
   // A new scene fades in over the old one, which stays opaque until it is fully in; fading
   // both at once let the dark backdrop flash through. At most two scenes exist at a time:
   // a change asked for mid-crossfade (or mid-turn) waits, and only the latest one is started.

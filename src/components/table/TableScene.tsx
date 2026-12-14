@@ -1,4 +1,5 @@
 import "./table.css";
+import WindowLight from "./WindowLight";
 
 // The site's backdrop outside the issues: an oak tabletop by a window in daylight.
 // Drawn once and fixed behind the page, so scrolling slides things across it.
@@ -46,6 +47,7 @@ export default function TableScene() {
         <i />
       </div>
       <div className="table-vignette" />
+      <WindowLight />
     </div>
   );
 }

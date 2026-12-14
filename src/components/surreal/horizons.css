@@ -1,0 +1,55 @@
+.sky-view, .star-paper, .horizon, .sky-shade { position:absolute;inset:0;width:100%;height:100%; }
+.star-paper {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='391' height='213'%3E%3Cpath stroke='%23ffe4b4' stroke-linecap='round' stroke-width='1.8' d='M27 16h.2m36 123h.3m108-63h.4m45-43h.2m71 143h.3m41-72h.2m38 21h.2M90 206h.3m37-139h.2'/%3E%3Cpath stroke='white' opacity='.7' stroke-linecap='round' d='M25 134h.1m26-32h.1m37-77h.1m49 9h.2m37 87h.1m35-27h.1m62-80h.1m76 54h.1m25 123h.2M202 181h.1M104 169h.1M306 127h.1'/%3E%3C/svg%3E");
+  mask-image:linear-gradient(black 20%,transparent 61%);
+}
+.sky-shade {background:linear-gradient(#020b21a3,transparent 23%,transparent 72%,#050c21cd);}
+.horizon-distance {--d:9;}
+.margin-art {
+  position:absolute;width:clamp(190px,19vw,42vh);aspect-ratio:1;
+  top:36%;left:14%;translate:-50% -50%;
+  transform:translate(calc(var(--mx,0)*-16px),calc(var(--my,0)*-12px));
+  transition:transform 1.6s cubic-bezier(.16,1,.3,1);
+}
+.margin-art.east {left:86%;top:30%;}
+.margin-drawing {width:100%;height:100%;overflow:visible;}
+.view-0 .west {left:20%;top:39%;width:min(31vw,46vh);}
+.view-0 .east {left:81%;top:42%;}
+.view-1 .west {top:31%;width:min(22vw,42vh);}
+.view-1 .east {top:35%;}
+.view-2 .west {top:32%;width:min(16vw,31vh);}
+.view-3 .east,.view-4 .west {top:40%;}
+.view-3 .west {top:36%;}
+.view-4 .east {width:min(15vw,30vh);}
+@media (min-width:900px) and (min-height:521px) {
+  .sky-view:not(.view-0) .margin-art {
+    --space:calc(50vw - var(--pw));
+    left:calc(3vw + var(--space) * .5);
+    width:min(36vh, var(--space) * .87);
+  }
+  .sky-view:not(.view-0) .east {left:calc(100% - 3vw - var(--space) * .5);}
+}
+@media (max-width:899px) and (min-height:521px) {
+  .margin-art.west {left:10%;top:15%;}
+  .margin-art.east {left:90%;top:75%;}
+}
+@keyframes drift-print {to {transform:translateY(-11px) rotate(2deg);}}
+@keyframes whale-tide {
+  from {transform:translate(-14px,10px) rotate(-4deg);}
+  to {transform:translate(14px,-15px) rotate(5deg);}
+}
+@keyframes crossing {to {transform:translate(55px,-6px);}}
+@keyframes tide-line {to {transform:translateX(19px);opacity:.48;}}
+@keyframes feather {to {transform:scaleY(.22) skewX(-15deg);}}
+@keyframes carry-light {to {transform:translate(-18px,-68px) rotate(-9deg);}}
+@keyframes sweep-clock {to {transform:rotate(360deg);}}
+@media (prefers-reduced-motion:no-preference) {
+  .clock-hand {transform-origin:148px 150px;animation:sweep-clock 60s steps(60) infinite;}
+  .gliding-whale,.weightless {transform-box:fill-box;transform-origin:center;}
+  .weightless {animation:drift-print 6s ease-in-out infinite alternate;}
+  .gliding-whale {animation:whale-tide 17s ease-in-out infinite alternate;}
+  .margin-flock,.margin-cloud {animation:crossing 23s ease-in-out infinite alternate;}
+  .lantern-float {animation:carry-light 12s ease-in-out infinite alternate;}
+  .ripple-band,.reflection {animation:tide-line 5s ease-in-out infinite alternate;}
+  .crane-wing {animation:feather 3.2s ease-in-out infinite alternate;transform-origin:0 10px;}
+}

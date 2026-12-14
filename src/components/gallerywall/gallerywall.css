@@ -468,3 +468,23 @@ body:has(.gw-page) .site-header .mode-toggle {display:flex}
 @media (prefers-reduced-motion: reduce) {
   .gw-card::after, .gw-card:hover :is(.gw-frame, .gw-blank, .gw-sheet, .gw-screen, .gw-tape) { transform: none; transition: none; }
 }
+.wall-light {
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse at 15% 8%,#e3ae7340,transparent 42%),
+    radial-gradient(ellipse at 81% 48%,#778eac38,transparent 46%),
+    linear-gradient(115deg,#0a18265e,#091727a6);
+}
+[data-mode="light"] .wall-light {
+  background:radial-gradient(ellipse at 18% 3%,#fffdf4,transparent 45%),
+    linear-gradient(120deg,#f9f1e1,#e6d5bc);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .gw-page .gw-card {animation:hang-print .32s var(--settle) backwards;}
+  .gw-wallgrid li:nth-child(3n+2) .gw-card {animation-delay:.055s;}
+  .gw-wallgrid li:nth-child(3n) .gw-card {animation-delay:.11s;}
+  .gw-dialog-body>:first-child {animation:hang-print .24s var(--settle);}
+  .gw-filters button {position:relative;border-color:transparent!important;}
+  .gw-filters button::after {content:"";position:absolute;inset:auto 0 -1px;height:1px;background:currentColor;transform:scaleX(0);transition:transform .2s var(--settle);}
+  .gw-filters button[aria-pressed=true]::after {transform:scaleX(1);}
+}
+@keyframes hang-print {from {opacity:0;transform:translateY(8px);}}

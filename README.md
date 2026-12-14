@@ -8,11 +8,13 @@ A React publication reader for writing, artwork, films, and songs by incarcerate
 
 The home page is a reading table. Select a book to open its reader, the photo for the gallery, or the cassette for a song. The two default covers are SVG illustrations in `src/assets/table/`. A custom cover still takes precedence.
 
-The bookmark on the table resumes the last work and scroll position on this device. Opening a direct link or selecting a piece from Contents starts at the beginning. The rule at the bottom of a page tracks reading progress. Select an artwork to enlarge it, then use Fit or Zoom in. Close or Escape returns to the same page.
+The bookmark on the table resumes the last work and scroll position on this device. Opening a direct link or selecting a piece from Contents starts at the beginning. The rule at the bottom of a page tracks reading progress. Select an artwork to enlarge it. Click or tap a detail to zoom toward it, drag to pan, and use Fit to see the whole piece. Close or Escape returns to the same page.
 
 - **Surreal edition** (`theme: "surreal"`) — a two-page magazine over animated, hand-built SVG dreamscapes (`src/components/surreal/`). Pages turn with a 3D page flip around the spine; the backdrop crossfades to a new scene as you read and leans with the mouse. Phones get a single page that peels away.
 - **Dream rooms edition** (`theme: "dream"`) — calm, surreal places on a revolving stage built in Three.js (`src/components/gallery/`). Each kind of work has its own scene (`dreamScenes.ts`): writing in a library on a sea of clouds, artwork and stills in a gallery standing in still water, film in an open-air theatre under the moon, songs on a moonlit lake, and the issue's entrance at a door standing in the tide. Each step turns the camera toward the next scene in 0.84 seconds; neighbouring scenes meet at a pale column. Floating things (books, frames, lanterns, fireflies) drift slowly. Visitors can drag, swipe, or use the navigation controls. Still mode switches scenes immediately, holds everything at rest, and remembers the preference locally; the stage also honors the device's reduced-motion setting. Issue 02 uses this edition.
 - **Gallery edition** (`theme: "museum"`) — the same revolving stage, kept for older drafts.
+
+On desktop, hover or focus a dot below a short issue to preview a title and select it to jump there. For longer issues, use Contents. Choose Still in the Aa menu to pause the scenery and skip animated turns. Both books, the reading table and the gallery remember that choice in this browser. Device reduced motion takes precedence.
 
 Both readers share URL-based page state (`src/lib/useIssueNav.ts`), so direct links, the contents dialog, arrow keys (plus Home/End), and bookmarks behave the same. The scenes and gallery sculpture are decorative brand artwork, never attributed to contributors.
 

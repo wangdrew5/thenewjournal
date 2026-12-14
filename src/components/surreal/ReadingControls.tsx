@@ -1,9 +1,26 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { setStillMode, useStillMode } from "../../lib/stillMode";
 import { READ_SIZES, setReadingPrefs, useReadingPrefs } from "../../lib/readingPrefs";
 
-// "Aa": text size and paper tone, for reading comfortably in any light. A reader can add
-// rows of its own (`children`), such as Still mode on the revolving stage.
-export default function ReadingControls({ children }: { children?: ReactNode }) {
+// Still mode sits in the reading settings, beside text size and paper.
+function StillRow() {
+  const { still, forced } = useStillMode();
+  return (
+    <div className="sr-read-row">
+      <span>Motion</span>
+      <div>
+        <button type="button" aria-pressed={!still} disabled={forced} onClick={() => setStillMode(false)}>
+          Drift
+        </button>
+        <button type="button" aria-pressed={still} disabled={forced} onClick={() => setStillMode(true)}>
+          Still
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function ReadingControls() {
   const prefs = useReadingPrefs();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -87,7 +104,7 @@ export default function ReadingControls({ children }: { children?: ReactNode }) 
               </button>
             </div>
           </div>
-          {children}
+          <StillRow />
         </div>
       )}
     </div>

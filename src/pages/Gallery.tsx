@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { verseLine } from "../lib/verse";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { useMediaQuery } from "../lib/useIssueNav";
+import { useStillMode } from "../lib/stillMode";
 import { embeddedId } from "../lib/film";
 import { wallPreview } from "../lib/wallPreview";
 import FilmEmbed from "../components/pieces/FilmEmbed";
@@ -165,7 +165,7 @@ function WorkDialog({
   onClose: () => void;
   onStep: (offset: -1 | 1) => void;
 }) {
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const { still: reduced } = useStillMode();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const { piece, publication } = works[index];
@@ -249,7 +249,7 @@ function WorkDialog({
 }
 
 export default function Gallery() {
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const { still: reduced } = useStillMode();
   const journal = useJournal();
   const navigate = useNavigate();
   const [query] = useSearchParams();

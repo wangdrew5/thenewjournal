@@ -8,7 +8,7 @@ import {
   type PointerEvent,
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useMediaQuery } from "../../lib/useIssueNav";
+import { useStillMode } from "../../lib/stillMode";
 import type { Publication } from "../../data/publications";
 import {
   finishReturn,
@@ -91,7 +91,7 @@ function TableCover({
   covers: Map<string, Element>;
   arriving: boolean;
 }) {
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const { still: reduced } = useStillMode();
   const navigate = useNavigate();
   const theme = publication.theme ?? "surreal";
   const cover = useRef<HTMLDivElement>(null);
@@ -129,6 +129,17 @@ function TableCover({
           onLift(publication.id);
         }
       }}
+      onPointerMove={event => {
+        if (reduced || event.pointerType !== "mouse" || !cover.current) return;
+        // Use the stationary link as the reference so tilting the printed face
+        // doesn't feed back into the next pointer measurement.
+        const bounds = event.currentTarget.getBoundingClientRect();
+        const x = (event.clientX - bounds.left) / bounds.width;
+        const y = (event.clientY - bounds.top) / bounds.height;
+        cover.current.style.setProperty("--pitch", (0.5-y)*6+"deg");
+        cover.current.style.setProperty("--yaw", (x-.5)*7+"deg");
+        cover.current.style.setProperty("--sheen", (x-.5)*75+"%");
+      }}
       onPointerLeave={(event: PointerEvent) => {
         if (event.pointerType === "mouse") onLift(null);
       }}
@@ -158,9 +169,18 @@ function Mug() {
       <path d="M150 74c34-6 52 6 52 22s-18 28-52 22" fill="none" stroke="#e8e1d6" strokeWidth="16" strokeLinecap="round" />
       <circle cx="90" cy="90" r="78" fill="url(#mug-rim)" />
       <circle cx="90" cy="90" r="64" fill="url(#mug-coffee)" />
+      <g fill="none" stroke="#ffddb3" strokeWidth="1.8">
+        <circle className="coffee-ring" cx="90" cy="90" r="60" />
+        <circle className="coffee-ring" cx="90" cy="90" r="60" style={{animationDelay:".7s"}} />
+      </g>
       <path d="M34 102 A58 58 0 0 1 103 34 A60 60 0 0 0 34 102" fill="#ffe6bd" opacity=".53" />
       <g transform="rotate(-26 90 90)" fill="#fff3d4" opacity=".14"><path d="M56 45h23v24H56ZM83 45h20v24H83ZM56 73h23v21H56ZM83 73h20v21H83Z"/></g>
       <g fill="#edc996" opacity=".55">{Array.from({length:36},(_,i)=><circle key={i} cx={90+59*Math.cos(i*.17)} cy={90+59*Math.sin(i*.17)} r={.5+(i*17%8)/4} />)}</g>
+      <g stroke="#fff4d8" fill="none" strokeLinecap="round" strokeWidth="7" className="steam">
+        <path d="M73 87C104 39 26 23 68 -35"/>
+        <path d="M110 85C75 32 157 12 105 -78"/>
+        <path d="M94 75C130 38 69 -12 109 -47"/>
+      </g>
       <circle cx="90" cy="90" r="64" fill="none" stroke="#c9a27a" strokeOpacity="0.35" strokeWidth="2" />
     </svg>
   );
@@ -251,7 +271,7 @@ export default function CoverTable({ publications, showEmpty }: { publications: 
                 lifted={lifted === publication.id}
                 onLift={setLifted}
                 covers={covers}
-                arriving={arriving && index === 0}
+                arriving={arriving && index < 2}
               />
             ))}
           </div>

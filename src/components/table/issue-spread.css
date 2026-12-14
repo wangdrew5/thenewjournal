@@ -131,7 +131,6 @@ body:has(.journal-home) .site-header .nav-link {font-size:16px;}
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
   .journal-home .table-cassette:hover {transform:rotate(-3deg) translateY(-6px);}
   .journal-home .table-polaroid:hover {transform:rotate(3deg) translateY(-6px);}
-  .journal-home .tc.is-lifted .tc-copy {transform:rotateY(-6deg) translateY(-5px);}
   .desk-mark:hover i {text-decoration:underline;text-underline-offset:4px;}
 }
 @media(max-width:850px){
@@ -156,3 +155,68 @@ body:has(.journal-home) .site-header .nav-link {font-size:16px;}
   .journal-home .table-spread .table-cassette {display:block;top:auto;bottom:-85px;left:10%;width:86px;}
   .journal-home .journal-colophon {margin-top:128px;}
 }
+
+/* Window light belongs to the desk behind the books. */
+.window-light,.sun-dust {position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;}
+.sash-light {
+  position:absolute;left:-8%;top:-20%;width:67%;height:155%;
+  background:linear-gradient(92deg,transparent,#ffb45e18 15% 42%,transparent 44% 49%,#ffbf7020 51% 80%,transparent 83%);
+  filter:blur(15px);transform:skewX(-30deg);
+  mask-image:linear-gradient(165deg,black,transparent 78%);
+}
+.oak-shadow {
+  position:absolute;width:min(48vw,72vh);right:-6%;top:-11%;
+  fill:#080404;opacity:.34;filter:blur(8px);transform-origin:100% 0%;
+}
+[data-mode=light] .oak-shadow {opacity:.18;}
+[data-mode=light] .sash-light {background:linear-gradient(92deg,transparent,#ffedc64d 15% 42%,transparent 44% 49%,#fff2d65c 51% 80%,transparent 83%);}
+.sun-dust i {display:block;position:absolute;aspect-ratio:1;border-radius:50%;background:#ffdfab;opacity:.23;}
+.journal-home .table-mug {overflow:visible;}
+.steam,.coffee-ring {opacity:0;}
+.steam {filter:blur(7px);}
+@keyframes drifting-shadow {to{transform:translate(-9px,2px) rotate(3deg);}}
+@keyframes dust-path {
+  0%,100% {opacity:0;}
+  28% {opacity:.54;}
+  64% {opacity:.18;}
+  100% {transform:translate(6vw,-15vh);}
+}
+@keyframes mug-steam {
+  0% {opacity:0; transform:translate(7px,22px) scale(.76);}
+  32% {opacity:.48;}
+  75% {opacity:.16;}
+  100% {opacity:0;transform:translate(-27px,-75px) scale(1.17);}
+}
+@keyframes coffee-circle {
+  0%,52% {opacity:0;transform:scale(.25);}
+  64% {opacity:.36;}
+  94%,100% {opacity:0;transform:scale(1);}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .oak-shadow {animation:drifting-shadow 9s ease-in-out infinite alternate;}
+  .sun-dust i {animation:dust-path linear infinite;}
+  .steam {opacity:1;}
+  .steam path {animation:mug-steam 6s ease-in-out infinite;transform-origin:90px 90px;}
+  .steam path:nth-child(2){animation-delay:-2s;}
+  .steam path:nth-child(3){animation-delay:-4s;}
+  .coffee-ring {animation:coffee-circle 11s ease-out infinite;transform-origin:90px 90px;}
+  .journal-home .table-covers .tc.is-arriving:nth-child(2) .tc-copy {animation-delay:.085s;}
+  .journal-home .table-cassette:hover .tape-reel {animation:spool 2s linear infinite;}
+  .journal-home .table-signup[open] .issue-signup {animation:mark-arrives .22s var(--settle);}
+  .partner-logo img {transition:transform .22s var(--settle);}
+  html:not([data-still]) .partner-logo:hover img {transform:translateY(-2px);}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .journal-home .tc.is-lifted .tc-copy {
+    transform:translateY(-6px) rotateX(var(--pitch,0deg)) rotateY(var(--yaw,-3deg));
+    transition:transform .28s var(--settle);
+  }
+  .journal-home .tc-copy::after {
+    inset:-12% -34%;background:linear-gradient(110deg,transparent 32%,#fff4ca32 50%,transparent 68%);
+    opacity:0;transition:opacity .24s,transform .38s var(--settle);
+    transform:translateX(var(--sheen,-48%));
+  }
+  .journal-home .tc.is-lifted .tc-copy::after {opacity:1;}
+  .journal-home .tc.is-lifted:active .tc-copy {transform:translateY(-2px) scale(.985);transition-duration:80ms;}
+}
+html[data-still] .steam {opacity:0;}

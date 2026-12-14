@@ -10,6 +10,10 @@
   touch-action: pan-y pinch-zoom;
   container-type: size;
 }
+/* The scroll container is the gesture boundary when a swipe starts on text. */
+.ex-stage .ex-scroll {
+  touch-action: pan-y pinch-zoom;
+}
 .ex-stage canvas,
 .ex-axis,
 .ex-bay {

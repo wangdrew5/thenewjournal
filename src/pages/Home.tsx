@@ -3,7 +3,7 @@ import { readingPosition, READING_KEY } from "../lib/readingPosition";
 import { mission } from "../lib/publicPages";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { useMediaQuery } from "../lib/useIssueNav";
+import { useStillMode } from "../lib/stillMode";
 import { useJournal } from "../lib/useJournal";
 import CoverTable from "../components/table/CoverTable";
 import { TableSignup } from "../components/EmailSignup";
@@ -17,7 +17,7 @@ function bookmark() {
 }
 
 export default function Home() {
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const { still: reduced } = useStillMode();
   const journal = useJournal();
   // In development the editor's draft is among these, in place of the issue it edits.
   const publications = journal.publications;

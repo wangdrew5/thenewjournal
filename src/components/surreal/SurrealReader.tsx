@@ -1,3 +1,5 @@
+import { useStillMode } from "../../lib/stillMode";
+import PageRail from "../pieces/PageRail";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -9,6 +11,7 @@ import {
 import type { Publication, SongPiece } from "../../data/publications";
 import type { MagazinePage } from "../../lib/magazine";
 import {
+  blocksSwipe,
   CONTROLS,
   pad,
   useIssueNav,
@@ -211,7 +214,14 @@ function PlateFace({
               <img src={image} alt={alt} />
             </figure>
           )}
-          {piece.type === "song" && <CassetteArt label={piece.title.length < 19 ? piece.title : "Songs, side A"} />}
+          {piece.type === "song" && <>
+            <svg className="sound-lines" viewBox="0 0 500 180" preserveAspectRatio="none" aria-hidden="true">
+              {Array.from({length:8},(_,i)=>
+                <path key={i} className="sound-thread" style={{animationDelay:-i*.43+"s"}}
+                  d={`M-10 ${30+i*15} Q86 ${200-i*25} 245 94 T510 ${70+i*8}`}/>)}
+            </svg>
+            <CassetteArt label={piece.title.length < 19 ? piece.title : "Songs, side A"} />
+          </>}
           <div className="sr-plate-copy">
             <div className="plate-label">{medium[piece.type]} <b>✦</b> {pad(index)}</div>
             <h2>{piece.title}</h2>
@@ -380,7 +390,7 @@ export default function SurrealReader({ publication }: { publication: Publicatio
 
 function SurrealBook({ publication }: { publication: Publication }) {
   useFinishEnterOnMount();
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const { still: reduced } = useStillMode();
   const { pages, index, page, goTo, step, goToPiece, turnPage } = useIssueNav(publication, { animateArrowKeys: true });
   useCurrentSong(page.piece);
   // The cover only uses italic Cormorant. Fetch the faces the pages use as soon as the reader
@@ -453,7 +463,11 @@ function SurrealBook({ publication }: { publication: Publication }) {
   }, [flip, rot, spread, flipSeconds]);
 
   const abs = useTransform(rot, (r) => Math.abs(r));
-  const leafShade = useTransform(abs, (a) => Math.sin((a * Math.PI) / 180) * 0.42);
+  // Reflected light travels toward the spine as the leaf rises. The shadow
+  // falls across the opposite sheet as it lands, even when turning backwards.
+  const leafShade = useTransform(abs, (a) => Math.sin((a * Math.PI) / 180) * 0.53);
+  const sheen = useTransform(abs, [0,90,180], ["58%","-28%","58%"]);
+  const shadowWidth = useTransform(abs, [0,80,100,180], [1,.26,.26,1]);
   const revealShade = useTransform(abs, (a) => (a < 90 ? (1 - a / 90) * 0.55 : 0));
   const coverShade = useTransform(abs, (a) => (a > 90 ? ((a - 90) / 90) * 0.35 : 0));
   const leafLift = useTransform(abs, (a) => Math.sin((a * Math.PI) / 180) * 32);
@@ -594,7 +608,7 @@ function SurrealBook({ publication }: { publication: Publication }) {
           onPointerDown={(e) => {
             skipTouchClick.current = false;
             if (!e.isPrimary) { touch.current = null; return; }
-            if (e.pointerType === "touch" && !(e.target as HTMLElement).closest(CONTROLS))
+            if (e.pointerType === "touch" && !blocksSwipe(e.target as Element, e.pointerType))
               touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
           }}
           onPointerUp={(e) => {
@@ -617,7 +631,7 @@ function SurrealBook({ publication }: { publication: Publication }) {
               {leaf && left && (
                 <motion.div
                   className="sr-shade from-right"
-                  style={{ opacity: leaf.side === "right" ? coverShade : revealShade }}
+                  style={{ opacity: leaf.side === "right" ? coverShade : revealShade, scaleX:shadowWidth, transformOrigin:"right" }}
                 />
               )}
             </div>
@@ -627,7 +641,7 @@ function SurrealBook({ publication }: { publication: Publication }) {
             {leaf && (
               <motion.div
                 className="sr-shade"
-                style={{ opacity: leaf.side === "left" ? coverShade : revealShade }}
+                style={{ opacity: leaf.side === "left" ? coverShade : revealShade, scaleX:shadowWidth, transformOrigin:"left" }}
               />
             )}
           </div>
@@ -642,37 +656,22 @@ function SurrealBook({ publication }: { publication: Publication }) {
             >
               <div className="sr-face sr-face-front">
                 {leaf.front}
-                <motion.div className="sr-leaf-shade" style={{ opacity: leafShade }} />
+                <motion.div className="sr-leaf-shade" style={{ opacity: leafShade }}>
+                  <motion.i style={{x:sheen}} />
+                </motion.div>
               </div>
               <div className="sr-face sr-face-back">
                 {leaf.back}
-                <motion.div className="sr-leaf-shade is-back" style={{ opacity: leafShade }} />
+                <motion.div className="sr-leaf-shade is-back" style={{ opacity: leafShade }}>
+                  <motion.i style={{x:sheen}} />
+                </motion.div>
               </div>
             </motion.div>
           )}
         </motion.div>
       </main>
 
-      <nav className="sr-chrome sr-bottom" aria-label="Pages">
-        <button type="button" className="sr-round" aria-label="Previous page" disabled={index === 0} onClick={event => step(-1, event.detail !== 0)}>
-          ←
-        </button>
-        <div className="sr-progress">
-          <span className="sr-position" aria-hidden="true">
-            {index === 0 ? "Cover" : `${index} / ${last}`}
-          </span>
-          <span className="sr-stars" aria-hidden="true">
-            {pages.length <= 24 &&
-              pages.map((p, i) => (
-                <i key={p.id} className={i === index ? "is-on" : i < index ? "is-past" : ""} />
-              ))}
-          </span>
-          <span className="sr-now" aria-live="polite" aria-atomic="true">{piece?.title ?? publication.caption}</span>
-        </div>
-        <button type="button" className="sr-round" aria-label="Next page" disabled={index === last} onClick={event => step(1, event.detail !== 0)}>
-          →
-        </button>
-      </nav>
+      <PageRail publication={publication} index={index} step={step} goTo={goTo} />
     </div>
   );
 }

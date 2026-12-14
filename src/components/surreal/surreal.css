@@ -3,6 +3,8 @@
    ========================================================================== */
 
 .sr-reader {
+  --page-room: calc(100dvh - clamp(174px, 23dvh, 220px));
+  --pw: min(560px, 44vw, calc(var(--page-room) * 0.79));
   --sr-ink: #241d19;
   --sr-paper: #f3ead8;
   --sr-paper-edge: #d9ccb2;
@@ -319,30 +321,6 @@
   max-width: 420px;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
 }
-.sr-stars {
-  display: flex;
-  gap: 9px;
-}
-.sr-stars i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.3);
-  transition:
-    background 300ms,
-    box-shadow 300ms,
-    transform 300ms;
-}
-.sr-stars i.is-past {
-  background: rgba(255, 236, 200, 0.6);
-}
-.sr-stars i.is-on {
-  background: #fff3d6;
-  box-shadow:
-    0 0 8px #ffd98f,
-    0 0 18px #ffb84d;
-  transform: scale(1.5);
-}
 .sr-now {
   max-width: 100%;
   overflow: hidden;
@@ -360,8 +338,6 @@
   padding: 6px 16px;
 }
 .sr-book {
-  --page-room: calc(100dvh - clamp(174px, 23dvh, 220px));
-  --pw: min(560px, 44vw, calc(var(--page-room) * 0.79));
   position: relative;
   display: flex;
   width: calc(var(--pw) * 2);
@@ -1399,6 +1375,8 @@ html[data-read-size="3"] .sr-reader { --read-scale: 1.32; }
 
 /* Night paper: the page dims to warm lamplight; the dreamscape behind is unchanged */
 html[data-read-tone="night"] .sr-reader {
+  --page-room: calc(100dvh - clamp(174px, 23dvh, 220px));
+  --pw: min(560px, 44vw, calc(var(--page-room) * 0.79));
   --sr-ink: #e8dcc8;
   --sr-paper: #1d1914;
   --sr-paper-edge: #3a3128;
@@ -1564,7 +1542,7 @@ html[data-read-tone="night"] .sr-body::-webkit-scrollbar-thumb {
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.08em;
   }
-  .sr-stars {
+  .page-rail {
     display: none;
   }
 }

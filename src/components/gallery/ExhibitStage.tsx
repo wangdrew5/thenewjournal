@@ -19,7 +19,7 @@ import type { Piece } from "../../data/publications";
 import { verseLine, songCredit } from "../../lib/verse";
 import { useCurrentSong } from "../../lib/useSongAudio";
 import { wallPreview } from "../../lib/wallPreview";
-import { CONTROLS, pad } from "../../lib/useIssueNav";
+import { blocksSwipe, pad } from "../../lib/useIssueNav";
 import SongPlayer from "../pieces/SongPlayer";
 import Signature from "../pieces/Signature";
 import FilmEmbed from "../pieces/FilmEmbed";
@@ -556,7 +556,7 @@ export default function ExhibitStage({
         if (e.pointerType === "touch") feel(e, true);
         if (
           e.button !== 0 ||
-          (e.target as Element).closest(CONTROLS + ", label") ||
+          blocksSwipe(e.target as Element, e.pointerType) ||
           (e.pointerType === "mouse" &&
             (e.target as Element).closest(".ex-scroll"))
         )
@@ -629,7 +629,11 @@ export default function ExhibitStage({
         theatre.current?.leave();
       }}
       onPointerCancel={cancelDrag}
-      onLostPointerCapture={cancelDrag}
+      onLostPointerCapture={(e) => {
+        // Touch implicitly captures on the child under the finger. When
+        // the stage takes over, the child's loss bubbles up to us too.
+        if (e.target === e.currentTarget) cancelDrag();
+      }}
     >
       <canvas ref={canvas} aria-hidden="true" />
       <div ref={axis} className="ex-axis">

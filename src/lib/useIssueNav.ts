@@ -96,7 +96,13 @@ export function pad(value: number) {
   return String(value).padStart(2, "0");
 }
 
-// Controls keep their own pointer behaviour; clicks and swipes on them never
-// turn the page.
+// Keep taps on controls separate from taps on the page.
 export const CONTROLS =
   "a, button, video, audio, input, textarea, select, summary, [role='button'], .song-player";
+
+// The zoom button covers the entire artwork. A tap opens it, but a finger
+// sliding across the picture should turn the page just as it would on text.
+export function blocksSwipe(target: Element, pointerType: string) {
+  const control = target.closest(CONTROLS + ", label");
+  return control && !(pointerType === "touch" && control.matches(".art-detail-trigger"));
+}

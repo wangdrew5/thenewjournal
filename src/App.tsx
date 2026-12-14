@@ -5,7 +5,7 @@ import {
   MotionConfig,
   motion,
 } from "framer-motion";
-import { useMediaQuery } from "./lib/useIssueNav";
+import { useStillMode } from "./lib/stillMode";
 import { RouteNavigation } from "./lib/routeNavigation";
 import PageHead from "./components/PageHead";
 import NavBar from "./components/NavBar";
@@ -49,7 +49,11 @@ function Backdrop() {
 function AnimatedRoutes() {
   const location = useLocation();
   const action = useNavigationType();
-  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const { still: reduced } = useStillMode();
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-still", reduced);
+    return () => document.documentElement.removeAttribute("data-still");
+  }, [reduced]);
   // Individual leaves share one mounted reader so page turns and audio keep their state.
   const scene = location.pathname.match(/^\/publication\/[^/]+/)?.[0] ?? (location.pathname.replace(/\/$/, "") || "/");
   useEffect(() => {

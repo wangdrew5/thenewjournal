@@ -1,13 +1,15 @@
+import { useStillMode } from "../lib/stillMode";
 import { motion } from "framer-motion";
 
 export default function About() {
+  const { still } = useStillMode();
   return (
     <main id="journal-main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pt-36 pb-24 sm:px-10">
       <motion.div
         className="paper-sheet"
-        initial={{ opacity: 0, y: 16 }}
+        initial={still ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: .36, ease: [0.22, 1, 0.36, 1] }}
       >
         <h1>
           About

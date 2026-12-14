@@ -1,3 +1,4 @@
+import { useStillMode } from "../lib/stillMode";
 import { useEffect, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -24,6 +25,7 @@ function withLinks(text: string): ReactNode[] {
 }
 
 export default function Partners() {
+  const { still } = useStillMode();
   // A partner logo in an issue links to /partners#<id>: open the page at that partner.
   const { hash } = useLocation();
   useEffect(() => {
@@ -35,9 +37,9 @@ export default function Partners() {
     <main id="journal-main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pt-36 pb-24 sm:px-10">
       <motion.div
         className="paper-sheet"
-        initial={{ opacity: 0, y: 16 }}
+        initial={still ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: .36, ease: [0.22, 1, 0.36, 1] }}
       >
         <h1>
           Our partners

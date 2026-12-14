@@ -137,7 +137,6 @@ html[data-read-tone="night"] .sr-reader .ex-partner-tab {mix-blend-mode:normal;b
   .sr-plate .tape-reel { animation:spool 2.8s linear infinite paused; }
   .sr-plate:has(.song-player[data-playing]) .tape-reel { animation-play-state:running; }
 }
-@keyframes spool { to { transform:rotate(360deg); } }
 .sr-plate.is-film .film-plate {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 
 /* The index follows the selected paper and ink. */

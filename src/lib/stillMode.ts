@@ -1,8 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// Still mode for the revolving stage: scenes switch at once and nothing drifts. A visitor
-// can choose it, and a device that asks for reduced motion always gets it. The choice is
-// kept in this browser.
+// Both readers and the table share this setting. Preserve existing gallery choices.
 const KEY = "tnj-gallery-still";
 const motionQuery = "(prefers-reduced-motion: reduce)";
 const listeners = new Set<() => void>();
