@@ -1,4 +1,4 @@
-import { galleryPath, readerPath, workSlug } from "../lib/publicPages";
+import { galleryPath, readerPath, workSlug, medium } from "../lib/publicPages";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { verseLine } from "../lib/verse";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -28,7 +28,7 @@ function snippet(piece: Piece) {
 
 function WorkCard({ work, onOpen }: { work: Work; onOpen: (element: HTMLElement) => void }) {
   const { piece, publication } = work;
-  const label = piece.type === "poem" ? "Writing" : piece.type[0].toUpperCase() + piece.type.slice(1);
+  const label = medium[piece.type];
   return (
     <li className={`gw-item gw-${piece.type}`}>
       <button
@@ -72,7 +72,7 @@ function WorkCard({ work, onOpen }: { work: Work; onOpen: (element: HTMLElement)
           <strong>{piece.title}</strong>
           <span>{piece.author}</span>
           <small>
-            {label}, {publication.caption}
+            {label} · {publication.caption}
           </small>
         </span>
       </button>
@@ -262,7 +262,10 @@ export default function Gallery() {
       ),
     [journal.publications],
   );
-  const works = all;
+  const types = Object.keys(medium) as Piece["type"][];
+  const available = types.filter(type => all.some(work => work.piece.type === type));
+  const filter = available.find(type => type === query.get("medium"));
+  const works = filter ? all.filter(work => work.piece.type === filter) : all;
   // The open work lives in the address (/gallery/?issue=…&work=…), so it can be shared,
   // bookmarked and resumed.
   const found = works.findIndex(
@@ -272,7 +275,8 @@ export default function Gallery() {
   const open = found < 0 ? null : found;
   function setOpen(index: number | null) {
     const work = index === null ? undefined : works[index];
-    navigate(work ? galleryPath(work.publication, work.piece) : "/gallery/", { replace: true });
+    const path = work ? galleryPath(work.publication, work.piece) : "/gallery/";
+    navigate(path + (filter ? (work ? "&" : "?") + "medium=" + filter : ""), { replace: true });
   }
 
   function step(offset: -1 | 1) {
@@ -283,7 +287,7 @@ export default function Gallery() {
     opener.current?.focus();
   }
   return (
-    <main className="gw-page mx-auto max-w-6xl px-6 pb-24 sm:px-10">
+    <main id="journal-main" tabIndex={-1} className="gw-page mx-auto max-w-6xl px-6 pb-24 sm:px-10">
       <motion.header
         className="gw-heading"
         initial={{ opacity: reduced ? 1 : 0, y: reduced ? 0 : 12 }}
@@ -291,6 +295,17 @@ export default function Gallery() {
         transition={{ duration: reduced ? 0 : 0.4 }}
       >
         <h1>Gallery</h1>
+        {available.length > 1 && (
+          <div className="gw-filters" role="group" aria-label="Filter by medium">
+            {[undefined, ...available].map(type => (
+              <button type="button" key={type ?? "all"} aria-pressed={type === filter}
+                onClick={() => navigate(type ? "/gallery/?medium=" + type : "/gallery/", { replace: true })}>
+                {type === "art" ? "Art" : type ? medium[type] + "s" : "All works"}
+              </button>
+            ))}
+          </div>
+        )}
+        <span className="sr-only" role="status">{works.length} {works.length === 1 ? "work" : "works"}</span>
       </motion.header>
       {all.length === 0 ? (
         <p className="gw-empty">The first works are on their way.</p>

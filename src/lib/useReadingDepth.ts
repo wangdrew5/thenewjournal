@@ -4,8 +4,8 @@ import { savedReadingDepth, saveReadingDepth } from "./readingPosition";
 
 // Only the explicit bookmark reopens a work partway down. Covers, contents, and
 // shared links still start at the beginning, even for a previously read piece.
-export function useReadingDepth(publicationId: string, pieceId: string | undefined, settled: boolean, spread: boolean) {
-  const stage = useRef<HTMLElement>(null);
+export function useReadingDepth<T extends HTMLElement = HTMLElement>(publicationId: string, pieceId: string | undefined, settled: boolean, spread: boolean) {
+  const stage = useRef<T>(null);
   const { state } = useLocation();
   const [bookmark] = useState(() => state?.resumeReading && pieceId
     ? { pieceId, depth: savedReadingDepth(publicationId, pieceId) }

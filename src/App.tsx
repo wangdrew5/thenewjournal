@@ -18,7 +18,6 @@ import Partners from "./pages/Partners";
 import { JournalProvider } from "./lib/JournalContext";
 import { useEnterState } from "./lib/enterTransition";
 import EnterOverlay from "./components/EnterOverlay";
-import PhoneNotice from "./components/PhoneNotice";
 
 const Gallery = lazy(() => import("./pages/Gallery"));
 const PublicationViewer = lazy(() => import("./pages/PublicationViewer"));
@@ -26,9 +25,9 @@ const PublicationViewer = lazy(() => import("./pages/PublicationViewer"));
 // The editor is a developer tool: it is only bundled and routed under `npm run dev`.
 const Preview = import.meta.env.DEV ? lazy(() => import("./pages/Preview")) : null;
 
-// The public pages sit on a table in daylight; the editor keeps its dark lanterns.
+// About, Partners and the editor keep their writing desk.
 // Issue readers bring their own full-screen backdrop, so neither is drawn there.
-const TABLE_PAGES = ["/", "/about", "/partners", "/preview"];
+const TABLE_PAGES = ["/about", "/partners", "/preview"];
 
 function Backdrop() {
   const pathname = useLocation().pathname.replace(/\/$/, "") || "/";
@@ -43,7 +42,7 @@ function Backdrop() {
   }, [table, pathname]);
   if (table) return <TableScene />;
   if (pathname === "/gallery") return <GalleryWall />;
-  if (pathname.startsWith("/publication/")) return null;
+  if (pathname === "/" || pathname.startsWith("/publication/")) return null;
   return <GlowField />;
 }
 
@@ -95,7 +94,6 @@ export default function App() {
           <NavBar />
           <AnimatedRoutes />
           <EnterOverlay />
-          <PhoneNotice />
         </BrowserRouter>
       </JournalProvider>
     </MotionConfig>

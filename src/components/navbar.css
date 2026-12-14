@@ -124,3 +124,13 @@
     border-color: #79634d;
   }
 }
+.site-header nav .boat-home { width: 52px; display: flex; min-height: 44px; align-items: center; color: #ff7643; }
+.site-header nav .boat-home::after { display: none; }
+.site-header .issues-link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; }
+@media (max-width: 640px) {
+  .site-header nav .boat-home { width: 42px; }
+  .site-header .issues-link { padding-inline: 4px; }
+}
+@media (max-width: 390px) {
+  .site-header:not(.lake-header) nav .issues-link { display: none; }
+}

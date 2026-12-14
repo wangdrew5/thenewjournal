@@ -27,6 +27,7 @@ import { embeddedId } from "../../lib/film";
 import { issueName } from "../../lib/issueLabel";
 import { partnerById, partnerLogoUrl } from "../../data/partners";
 import { Link } from "react-router-dom";
+import { useReadingDepth } from "../../lib/useReadingDepth";
 import { useStillMode } from "../../lib/stillMode";
 import "./exhibits.css";
 
@@ -92,6 +93,8 @@ function Installation({
   onJump?: (index: number) => void;
 }) {
   const { publication, piece } = stop;
+  // Neighboring rooms stay mounted during a turn. Only the active one owns the bookmark.
+  const paperRef = useReadingDepth<HTMLDivElement>(publication.id, piece?.id, live, false);
   if (!piece && stop.threshold) {
     const kinds = [...new Set(publication.pieces.map((p) => mediums[p.type]))];
     const count = publication.pieces.length;
@@ -164,7 +167,7 @@ function Installation({
   // Each work's words sit on a page of the Surreal edition's paper: its folio, the title
   // and byline, the work, and its footer, with the same type, spacing and margins.
   const paper = (content: ReactNode, label: string) => (
-    <div className="sr-paper ex-paper">
+    <div ref={paperRef} className="sr-paper ex-paper">
       <header className="sr-folio">
         <span>The New Journal</span>
         <span>

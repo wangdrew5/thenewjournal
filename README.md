@@ -14,7 +14,9 @@ Each publication opens from its cover tile on the home page: the cover grows to 
 
 Both readers share URL-based page state (`src/lib/useIssueNav.ts`), so direct links, the contents dialog, arrow keys (plus Home/End), and bookmarks behave the same. The scenes and gallery sculpture are decorative brand artwork, never attributed to contributors.
 
-The home page displays the issue covers together on the reading table. Open a cover to read the issue. The **Gallery** page (`/gallery/`) shows every published work as a card on a dark wall; a card opens the work, and its address (`/gallery/?issue=…&work=…`) can be shared. The editor’s desk appears in development.
+The home page opens on a procedural lake. Canvas draws the landscape, SVG draws the boat, and a WebGL2 fragment shader reflects the scenery in the water. A still drawing takes over when WebGL is unavailable or reduced motion is requested. The illustration is journal branding. The site share card is a screenshot of the scene.
+
+The main link opens the latest issue or resumes the last work saved in this browser. The issue index links directly to each piece. The **Gallery** page (`/gallery/`) filters by medium and lets readers move between works in that selection. Each work has a shareable address (`/gallery/?issue=…&work=…`). The editor’s desk appears in development.
 
 ## Songs
 

@@ -11,6 +11,10 @@
     "check:preview": "node scripts/check-preview.mjs"
   },
   "dependencies": {
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/lato": "^5.3.1",
+    "@fontsource/libre-baskerville": "^5.3.1",
     "framer-motion": "^13.1.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

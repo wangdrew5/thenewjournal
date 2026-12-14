@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { setColorMode, useColorMode } from "../lib/colorMode";
 import "./navbar.css";
+import { PaperBoat } from "./lake/Lake";
 
 const INSTAGRAM_URL = "https://www.instagram.com/thenewjournalwa/";
 
@@ -56,6 +57,8 @@ function ModeToggle() {
 
 export default function NavBar() {
   const { pathname } = useLocation();
+  const home = pathname === "/";
+  const gallery = /^\/gallery\/?$/.test(pathname);
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
@@ -106,15 +109,16 @@ export default function NavBar() {
   return (
     <header
       ref={header}
-      className={`site-header fixed inset-x-0 top-0 z-50 ${scrolled ? "is-scrolled" : ""}`}
+      className={`site-header ${home || gallery ? "lake-header" : ""} fixed inset-x-0 top-0 z-50 ${scrolled ? "is-scrolled" : ""}`}
     >
       <a className="journal-skip" href="#journal-main">Skip to content</a>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-7 sm:px-10">
-        <NavLink to="/" end aria-label="The New Journal home" className={navLinkClass} onClick={() => setMenuOpen(false)}>
-          tnj
+        <NavLink to="/" end aria-label="The New Journal home" className="nav-link boat-home" onClick={() => { setMenuOpen(false); if (home) window.scrollTo(0, 0); }}>
+          <PaperBoat />
         </NavLink>
 
         <div className="site-nav-actions flex items-center gap-3 sm:gap-7">
+          <Link to="/#issues" className="nav-link issues-link" onClick={() => setMenuOpen(false)}>Issues</Link>
           <NavLink to="/gallery/" className={navLinkClass} onClick={() => setMenuOpen(false)}>
             Gallery
           </NavLink>

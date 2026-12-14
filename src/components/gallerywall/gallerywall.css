@@ -425,3 +425,36 @@ body:has(.gw-page) .site-header.is-scrolled {
 .gw-dialog::backdrop {
   background: transparent;
 }
+
+body:has(.gw-page), .gw-wall { background: #0b2330; }
+:root[data-mode="light"] body:has(.gw-page),
+:root[data-mode="light"] .gw-wall { background: #faf3e5; }
+body:has(.gw-page) .lake-header { background: color-mix(in srgb, var(--ground) 92%, transparent); }
+.gw-page { color: var(--type); }
+.gw-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding-bottom: 26px; border-bottom: 1px solid var(--line); }
+.gw-heading h1 { font: 500 clamp(52px,7vw,94px)/1 var(--book); letter-spacing: -.055em; }
+.gw-filters { display: flex; flex-wrap: wrap; gap: 4px clamp(10px,2vw,28px); }
+.gw-filters button { min-height: 44px; font-size: 16px; border-bottom: 1px solid transparent; }
+.gw-filters button[aria-pressed="true"] { border-color: currentColor; color: var(--copper); }
+.gw-filters button:hover { color: var(--copper); }
+.gw-page :is(.gw-filters button,.gw-card):focus-visible { outline: 2px solid var(--copper); outline-offset: 3px; }
+.gw-plate strong { color: var(--type); font-size: 26px; }
+.gw-plate span { color: var(--type); opacity: .83; font-size: 14px; }
+.gw-plate small { display: block; order: -1; color: var(--copper); letter-spacing: .07em; margin-bottom: 6px; font-size: 12px; }
+.gw-sheet { background: #f5e6cd; color: #192e36; box-shadow: inset 0 0 42px #99542318; }
+.gw-tape { background: #944230; color: #fff2db; }
+.gw-sheet, .gw-tape { font-size: 21px; }
+.gw-screen { background: #071721; }
+.gw-poster { object-fit: contain; opacity: .85; }
+.gw-frame { background: #0a1d29; }
+.gw-dialog { background: #091e2b; }
+.gw-dialog-bar { background: linear-gradient(#091e2b 82%,transparent); }
+.gw-dialog-nav { background: #091e2b; }
+@media (max-width: 640px) {
+  .gw-filters { width: 100%; justify-content: space-between; column-gap: 7px; }
+  .gw-filters button { font-size: 14px; }
+  .gw-heading { gap: 14px; padding-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gw-card::after, .gw-card:hover :is(.gw-frame, .gw-blank, .gw-sheet, .gw-screen, .gw-tape) { transform: none; transition: none; }
+}
