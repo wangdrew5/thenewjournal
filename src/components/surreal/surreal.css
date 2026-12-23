@@ -672,6 +672,7 @@
 }
 .sr-film p {
   margin-top: 18px;
+  white-space: pre-line;
   color: #4a3d33;
   font: italic 19px/1.5 var(--sr-serif);
 }

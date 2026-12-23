@@ -334,6 +334,7 @@ body:has(.gw-page) .site-header.is-scrolled {
 }
 .gw-look-note,
 .gw-look-missing {
+  white-space: pre-line;
   font-size: 15px;
   line-height: 1.6;
   color: rgba(239, 230, 214, 0.7);
